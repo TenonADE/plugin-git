@@ -1,0 +1,20 @@
+{
+  "id": "git",
+  "name": "Git",
+  "description": {
+    "zh": "查看和提交当前任务的代码改动，切换分支，推送与拉取。",
+    "en": "Review and commit the current task's changes, switch branches, push and pull."
+  },
+  "version": "0.1.0",
+  "api": 1,
+  "entry": "dist/main.mjs",
+  "activation": "onDemand",
+  "contributes": {
+    "panels": [
+      { "id": "git", "title": "Git", "icon": "git-branch", "kind": "web", "entry": "ui/index.html", "requires": "project" }
+    ],
+    "openers": [
+      { "accepts": ["diff"], "panel": "git" }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@tenonade/plugin-git",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tenon Git panel",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "lint": "oxlint src ui test",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "build": "node build.mjs",
+    "e2e": "node build.mjs && cd ../../desktop && pnpm exec playwright test -c ../plugins/git/test/e2e"
+  },
+  "devDependencies": {
+    "@tenonade/protocol": "link:../../protocol/ts",
+    "@types/node": "24.19.5",
+    "esbuild": "0.27.4",
+    "lucide-preact": "1.94.0",
+    "oxlint": "1.98.0",
+    "preact": "11.3.0",
+    "shiki": "4.6.1",
+    "typescript": "7.1.2"
+  }
+}
