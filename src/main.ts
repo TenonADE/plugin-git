@@ -3,7 +3,7 @@ import { decodePluginRpc, type PluginRpcRequest } from "@tenonade/protocol/plugi
 import type { ToPlugin } from "./messages.ts";
 import { Panel } from "./panel.ts";
 import type { Repo } from "./repo.ts";
-import { keepAlive, receive, send, sendToPanel } from "./rpc.ts";
+import { keepAlive, panelSender, receive, send } from "./rpc.ts";
 import { openRepos } from "./scan.ts";
 
 const panels = new Map<string, Panel>();
@@ -20,7 +20,7 @@ function changed(repo: Repo) {
 
 function open({ streamId, context }: Extract<PluginRpcRequest, { method: "panel.open" }>["params"]) {
   if (!context.cwd) throw new Error("This panel needs a project folder on this computer");
-  panels.set(streamId, new Panel(context.cwd, message => sendToPanel(streamId, message), changed));
+  panels.set(streamId, new Panel(context.cwd, panelSender(streamId), changed));
   return null;
 }
 

@@ -82,7 +82,10 @@ test("自动刷新、长内容分段、关闭面板后推送仍做完", { timeou
   // 没有请求也会发现变化，同一个文件再改一次也能发现。
   write(repo, "a.txt", "中\u0001\"\n".repeat(200_000));
   const changed = await host.snapshot(snapshot => snapshot.groups.unstaged.total === 1);
-  const diff: Diff = await host.page("diff", { repo: ".", group: "unstaged", path: "a.txt" });
+  // 两条长回复和其他消息同时发出，分段不能混在一起。
+  const read = () => host.page("diff", { repo: ".", group: "unstaged", path: "a.txt" });
+  const [diff, same]: [Diff, Diff, unknown, unknown] = await Promise.all([read(), read(), host.page("log", { repo: ".", skip: 0 }), host.page("refresh", {})]);
+  assert.deepEqual(same, diff);
   assert.ok(diff.patch.length > 1_000_000);
   assert.ok(host.largest() < 1024 * 1024);
   write(repo, "a.txt", "small\n");
@@ -96,7 +99,8 @@ test("自动刷新、长内容分段、关闭面板后推送仍做完", { timeou
   await assert.rejects(host.page("diff", { repo: "../other", group: "unstaged", path: "a.txt" }), { code: "gone" });
 
   await host.page("stage", { repo: ".", paths: ["a.txt"] });
-  await host.page("commit", { repo: ".", message: "small" });
+  const { version } = await host.snapshot(({ groups }) => groups.staged.total === 1);
+  await host.page("commit", { repo: ".", message: "small", version });
   const committed = await host.snapshot(({ op }) => op?.state === "done");
   assert.equal(committed.ahead, 1);
   const located = await host.page("locate", { path: "a.txt" });

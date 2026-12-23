@@ -68,6 +68,8 @@ function CommitBox({ snapshot, draft, onDraft, busy, commit }: Pick<ChangesProps
 export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, discard, commit }: ChangesProps) {
   const t = useT();
   const [doomed, setDoomed] = useState<Doomed>();
+  /** 展开的文件正在显示哪一版 diff，列表可能已经更新。 */
+  const seen = useRef(new Map<string, string | undefined>());
   const { repo, groups, operation, prefix } = snapshot;
   const shown = ORDER.filter(group => groups[group].total);
   const toggle = (key: string) => {
@@ -84,7 +86,7 @@ export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, dis
     return (
       <>
         {file.canDiscard && group !== "conflicts" && (
-          <Button icon variant="ghost" title={drop} aria-label={`${drop} ${file.path}`} disabled={busy} onClick={() => setDoomed({ group, file })}>{group === "untracked" ? <Trash2 /> : <Undo2 />}</Button>
+          <Button icon variant="ghost" title={drop} aria-label={`${drop} ${file.path}`} disabled={busy} onClick={() => setDoomed({ group, file: { ...file, stamp: seen.current.get(fileKey(group, file.path)) ?? file.stamp } })}>{group === "untracked" ? <Trash2 /> : <Undo2 />}</Button>
         )}
         {stageable(file) && <Button icon variant="ghost" title={label} aria-label={`${label} ${file.path}`} disabled={busy} onClick={() => act("stage", [file.path])}>{group === "conflicts" ? <Check /> : <Plus />}</Button>}
       </>
@@ -117,7 +119,7 @@ export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, dis
               {groups[group].files.map(file => {
                 const key = fileKey(group, file.path);
                 return (
-                  <FileRow key={key} file={file} open={open.has(key)} source={{ repo, group, path: file.path }} onToggle={() => toggle(key)}>
+                  <FileRow key={key} file={file} open={open.has(key)} source={{ repo, group, path: file.path }} onToggle={() => toggle(key)} onShown={stamp => seen.current.set(key, stamp)}>
                     <span class="file-actions">{actions(group, file)}</span>
                   </FileRow>
                 );

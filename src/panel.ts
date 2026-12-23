@@ -162,8 +162,7 @@ export class Panel {
 
   private async begin(id: string, work: (repo: Repo, changed: () => void) => Promise<void>): Promise<null> {
     const repo = this.repo(id);
-    await work(repo, () => this.changed(repo));
-    return null;
+    return this.mutate(work(repo, () => this.changed(repo)));
   }
 
   private async select(id: string): Promise<null> {
@@ -209,9 +208,9 @@ export class Panel {
     stage: ({ repo, paths }) => this.mutate(this.repo(repo).stage(paths)),
     unstage: ({ repo, paths }) => this.mutate(this.repo(repo).unstage(paths)),
     discard: ({ repo, path, group, stamp }) => this.mutate(this.repo(repo).discard(group, path, stamp)),
-    commit: ({ repo, message }) => this.begin(repo, (item, changed) => item.commit(message, changed)),
+    commit: ({ repo, message, version }) => this.begin(repo, (item, changed) => item.commit(message, version, changed)),
     push: ({ repo, plan, confirmed }) => this.begin(repo, (item, changed) => item.push(plan, confirmed, changed)),
-    pull: ({ repo }) => this.begin(repo, (item, changed) => item.pull(changed)),
+    pull: ({ repo, branch }) => this.begin(repo, (item, changed) => item.pull(branch, changed)),
     fetch: ({ repo }) => this.begin(repo, (item, changed) => item.fetch(changed)),
     switch: ({ repo, branch, remote }) => this.begin(repo, (item, changed) => item.switch(branch, remote, changed)),
     create: ({ repo, branch }) => this.begin(repo, (item, changed) => item.create(branch, changed)),

@@ -34,12 +34,19 @@ function panelMessage(streamId: string, frame: Frame): Promise<void> {
 /** 一个字符转义后最多 6 字节，这样分段后一帧不会超过 1 MiB。 */
 const PART = 128 * 1024;
 
-/** 逐段发送，等网页收下一段再发下一段。 */
-export async function sendToPanel(streamId: string, message: ToPage) {
-  const text = JSON.stringify(message);
-  for (let at = 0; at < text.length; at += PART) {
-    await panelMessage(streamId, { data: text.slice(at, at + PART), last: at + PART >= text.length });
-  }
+/** 逐段发送，等网页收下一段再发下一段。上一条发完才发下一条，两条的分段不会混在一起。 */
+export function panelSender(streamId: string) {
+  let sending: Promise<unknown> = Promise.resolve();
+  return (message: ToPage): Promise<void> => {
+    const sent = sending.then(async () => {
+      const text = JSON.stringify(message);
+      for (let at = 0; at < text.length; at += PART) {
+        await panelMessage(streamId, { data: text.slice(at, at + PART), last: at + PART >= text.length });
+      }
+    });
+    sending = sent.catch(() => {});
+    return sent;
+  };
 }
 
 export const keepAlive = (active: boolean) => send({ jsonrpc: "2.0", method: "keepAlive", params: { active } });

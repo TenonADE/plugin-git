@@ -34,7 +34,11 @@ export interface FileList {
   total: number;
 }
 
+/** 用户确认的是这一份，执行前有任何一项变了就不推送。 */
 export interface PushPlan {
+  /** 本地分支和要推送的提交。 */
+  source: string;
+  head: string;
   remote: string;
   branch: string;
   isDefault: boolean;
@@ -42,7 +46,7 @@ export interface PushPlan {
 }
 
 export type OpKind = "commit" | "push" | "pull" | "fetch" | "switch" | "create";
-export type FailureCode = "auth" | "hostKey" | "network" | "rejected" | "diverged" | "locked" | "overwrite" | "identity" | "cancelled";
+export type FailureCode = "auth" | "hostKey" | "network" | "rejected" | "diverged" | "locked" | "overwrite" | "identity" | "switched" | "cancelled";
 
 /** 一次较慢的操作。界面断开后仍会做完，结果留到用户看过。 */
 export interface Op {
@@ -73,6 +77,8 @@ export interface Snapshot {
   branch: string | null;
   /** 还没有提交时为 null。 */
   head: string | null;
+  /** 分支、HEAD 和整个暂存区的指纹，提交时核对用户看到的是不是最新内容。 */
+  version: string;
   upstream: string | null;
   upstreamGone: boolean;
   ahead: number;
@@ -103,6 +109,8 @@ export interface CommitDetail extends Commit {
 
 export interface Diff {
   patch: string;
+  /** 这份 diff 对应的 FileEntry.stamp，历史提交为空。 */
+  stamp: string;
   /** 太大，只读了前面一部分。 */
   truncated: boolean;
 }
@@ -135,9 +143,9 @@ export interface Requests {
   stage: [{ repo: string; paths: string[] }, null];
   unstage: [{ repo: string; paths: string[] }, null];
   discard: [{ repo: string; path: string; group: "unstaged" | "untracked"; stamp: string }, null];
-  commit: [{ repo: string; message: string }, null];
+  commit: [{ repo: string; message: string; version: string }, null];
   push: [{ repo: string; plan: PushPlan; confirmed: boolean }, null];
-  pull: [{ repo: string }, null];
+  pull: [{ repo: string; branch: string }, null];
   fetch: [{ repo: string }, null];
   switch: [{ repo: string; branch: string; remote?: string }, null];
   create: [{ repo: string; branch: string }, null];

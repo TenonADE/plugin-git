@@ -16,6 +16,8 @@ async function open(path: string): Promise<Repo> {
 const paths = async (repo: Repo, group: Group) => (await repo.status()).groups[group].map(file => file.path);
 const fails = (code: ErrorCode) => (error: unknown) => error instanceof GitError && error.code === code;
 
+const commit = async (repo: Repo, message: string, changed: () => void) => repo.commit(message, (await repo.snapshot(".")).version, changed);
+
 /** 等后台操作结束。 */
 async function finish(repo: Repo, begin: (changed: () => void) => Promise<void>) {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -117,7 +119,7 @@ test("空仓库可以暂存、取消暂存、新建分支并完成第一次提�
   assert.deepEqual(await paths(repo, "untracked"), ["a.txt"]);
   await repo.stage(["a.txt"]);
   assert.equal((await finish(repo, changed => repo.create("start", changed))).state, "done");
-  assert.equal((await finish(repo, changed => repo.commit("# 第一次\n\n说明", changed))).state, "done");
+  assert.equal((await finish(repo, changed => commit(repo, "# 第一次\n\n说明", changed))).state, "done");
   const { commits } = await repo.log(0);
   assert.equal(commits[0]!.subject, "# 第一次");
   const detail = await repo.commitDetail(commits[0]!.hash);
@@ -133,7 +135,7 @@ test("提交沿用 hooks，失败时保留输出和暂存内容", async t => {
   write(root, "a.txt", "2\n");
   const repo = await open(root);
   await repo.stage(["a.txt"]);
-  const failed = await finish(repo, changed => repo.commit("x", changed));
+  const failed = await finish(repo, changed => commit(repo, "x", changed));
   assert.deepEqual([failed.state, failed.output], ["failed", "检查没过: https://***@example.com/x"]);
   assert.deepEqual(await paths(repo, "staged"), ["a.txt"]);
   repo.dismiss(failed.id);
@@ -141,10 +143,13 @@ test("提交沿用 hooks，失败时保留输出和暂存内容", async t => {
 
   // 停不下来的 hook 可以手动停止，期间不接受别的操作。
   write(root, ".git/hooks/pre-commit", "#!/bin/sh\nsleep 60\n");
-  const stopped = finish(repo, changed => repo.commit("x", changed));
+  const { version } = await repo.snapshot(".");
+  const { promise: started, resolve: running } = Promise.withResolvers<void>();
+  const stopped = finish(repo, changed => repo.commit("x", version, () => { running(); changed(); }));
+  await started;
   const { id } = repo.op!;
   await assert.rejects(repo.unstage(["a.txt"]), fails("busy"));
-  await assert.rejects(repo.commit("y", () => {}), fails("busy"));
+  await assert.rejects(repo.commit("y", "", () => {}), fails("busy"));
   await new Promise(resolve => setTimeout(resolve, 200));
   repo.cancel(id);
   const { state, code } = await stopped;
@@ -158,7 +163,7 @@ test("推送默认分支要确认，不强制覆盖；拉取只快进", async t 
   write(root, "a.txt", "mine\n");
   sh(root, "commit", "-qam", "mine");
   const { push, ahead } = await repo.snapshot(".");
-  assert.deepEqual([push, ahead], [{ remote: "origin", branch: "main", isDefault: true, setUpstream: false }, 1]);
+  assert.deepEqual([push, ahead], [{ source: "main", head: sh(root, "rev-parse", "HEAD"), remote: "origin", branch: "main", isDefault: true, setUpstream: false }, 1]);
   await assert.rejects(repo.push(push!, false, () => {}), fails("confirm"));
   await assert.rejects(repo.push({ ...push!, branch: "other" }, true, () => {}), fails("changed"));
   assert.equal((await finish(repo, changed => repo.push(push!, true, changed))).state, "done");
@@ -172,7 +177,7 @@ test("推送默认分支要确认，不强制覆盖；拉取只快进", async t 
   // 未提交的改动不受快进影响。
   write(root, "a.txt", "dirty\n");
   sh(root, "config", "pull.rebase", "true");
-  assert.equal((await finish(repo, changed => repo.pull(changed))).state, "done");
+  assert.equal((await finish(repo, changed => repo.pull("main", changed))).state, "done");
   assert.equal(sh(root, "log", "-1", "--format=%s"), "theirs");
   assert.equal(readFileSync(join(root, "a.txt"), "utf8"), "dirty\n");
 
@@ -182,9 +187,10 @@ test("推送默认分支要确认，不强制覆盖；拉取只快进", async t 
   sh(other, "push", "-q");
   // 用户自己配置了强制推送也不生效。
   sh(root, "config", "remote.origin.push", "+refs/heads/*:refs/heads/*");
-  assert.equal((await finish(repo, changed => repo.push(push!, true, changed))).code, "rejected");
+  const { push: later } = await repo.snapshot(".");
+  assert.equal((await finish(repo, changed => repo.push(later!, true, changed))).code, "rejected");
   assert.equal(sh(remote, "log", "-1", "--format=%s", "main"), "theirs 2");
-  assert.equal((await finish(repo, changed => repo.pull(changed))).code, "diverged");
+  assert.equal((await finish(repo, changed => repo.pull("main", changed))).code, "diverged");
   assert.equal(sh(root, "log", "-1", "--format=%s"), "mine 2");
   const after = await repo.snapshot(".");
   assert.deepEqual([after.ahead, after.behind, after.operation], [1, 1, null]);
@@ -195,7 +201,7 @@ test("从 origin/main 拉出的分支推到同名分支，不推到 main；可�
   sh(root, "switch", "-qc", "feature", "--track", "origin/main");
   const repo = await open(root);
   const { push } = await repo.snapshot(".");
-  assert.deepEqual(push, { remote: "origin", branch: "feature", isDefault: false, setUpstream: true });
+  assert.deepEqual(push, { source: "feature", head: sh(root, "rev-parse", "HEAD"), remote: "origin", branch: "feature", isDefault: false, setUpstream: true });
   assert.equal((await finish(repo, changed => repo.push(push!, false, changed))).state, "done");
   assert.equal((await repo.snapshot(".")).upstream, "origin/feature");
   sh(remote, "branch", "-D", "feature");
@@ -221,6 +227,91 @@ test("从 origin/main 拉出的分支推到同名分支，不推到 main；可�
   assert.equal(readFileSync(join(root, "a.txt"), "utf8"), "dirty\n");
 });
 
+test("丢弃以显示的那一版 diff 为准，之后又改过就不执行", async t => {
+  const root = init(temp(t));
+  write(root, "a.txt", "seen\n");
+  write(root, "new.txt", "seen\n");
+  const repo = await open(root);
+  for (const [group, path] of [["unstaged", "a.txt"], ["untracked", "new.txt"]] as const) {
+    const shown = await repo.diff(group, path);
+    assert.match(shown.patch, /^\+seen$/m);
+    write(root, path, "not seen yet\n");
+    await repo.snapshot(".");
+    await assert.rejects(repo.discard(group, path, shown.stamp), fails("changed"));
+    assert.equal(readFileSync(join(root, path), "utf8"), "not seen yet\n");
+    await repo.discard(group, path, (await repo.diff(group, path)).stamp);
+  }
+  assert.equal(sh(root, "status", "--porcelain"), "");
+});
+
+test("提交前暂存区、HEAD 或分支变了就不提交", async t => {
+  const root = init(temp(t), { "a.txt": "1\n", "app/b.txt": "1\n" });
+  write(root, "a.txt", "2\n");
+  sh(root, "add", "a.txt");
+  const repo = await open(root);
+  const refused = async (change: () => void, target = repo) => {
+    const { version } = await target.snapshot(".");
+    change();
+    const before = sh(root, "rev-parse", "HEAD");
+    await assert.rejects(target.commit("x", version, () => {}), fails("changed"));
+    assert.deepEqual([sh(root, "rev-parse", "HEAD"), target.op], [before, null]);
+  };
+  await refused(() => { write(root, "new.txt", "1\n"); sh(root, "add", "new.txt"); });
+  // 同一个文件又暂存了一版，文件数没变。
+  await refused(() => { write(root, "a.txt", "3\n"); sh(root, "add", "a.txt"); });
+  await refused(() => sh(root, "commit", "-q", "--allow-empty", "-m", "other"));
+  await refused(() => sh(root, "switch", "-qc", "other"));
+  // 只看子目录时，目录外新暂存的文件也算。
+  await refused(() => { write(root, "a.txt", "4\n"); sh(root, "add", "a.txt"); }, await open(join(root, "app")));
+
+  // 没暂存的改动不影响提交。
+  const { version } = await repo.snapshot(".");
+  write(root, "a.txt", "5\n");
+  assert.equal((await finish(repo, changed => repo.commit("x", version, changed))).state, "done");
+  assert.equal(sh(root, "show", "HEAD:a.txt"), "4");
+});
+
+test("只推送确认过的提交和分支", async t => {
+  const { repo: root, remote } = withRemote(temp(t));
+  const next = (message: string) => sh(root, "commit", "-q", "--allow-empty", "-m", message);
+  const last = () => sh(remote, "log", "-1", "--format=%s", "main");
+  const repo = await open(root);
+  next("confirmed");
+  const { push } = await repo.snapshot(".");
+  // 另一个分支停在同一个提交，也跟踪 origin/main。
+  sh(root, "switch", "-qc", "copy", "--track", "main");
+  sh(root, "branch", "-q", "--set-upstream-to=origin/main");
+  sh(root, "config", "remote.pushDefault", "origin");
+  await assert.rejects(repo.push(push!, true, () => {}), fails("changed"));
+  sh(root, "switch", "-q", "main");
+  next("later");
+  await assert.rejects(repo.push(push!, true, () => {}), fails("changed"));
+  assert.equal(last(), "first");
+
+  // 核对之后才出现的提交也不会带上。
+  const { push: seen } = await repo.snapshot(".");
+  write(root, ".git/hooks/pre-push", "#!/bin/sh\ngit commit -q --allow-empty -m 'during push'\n");
+  chmodSync(join(root, ".git/hooks/pre-push"), 0o755);
+  assert.equal((await finish(repo, changed => repo.push(seen!, true, changed))).state, "done");
+  assert.deepEqual([last(), sh(root, "log", "-1", "--format=%s")], ["later", "during push"]);
+});
+
+test("拉取时切换了分支就停下，两个分支都不动", async t => {
+  const { repo: root, other } = withRemote(temp(t));
+  sh(root, "branch", "--track", "topic", "origin/main");
+  sh(other, "commit", "-q", "--allow-empty", "-m", "theirs");
+  sh(other, "push", "-q");
+  const repo = await open(root);
+  await assert.rejects(repo.pull("topic", () => {}), fails("changed"));
+  // 用 fetch 启动的命令模拟联网期间助手切换分支。
+  write(root, ".git/upload-pack", `#!/bin/sh\n(unset GIT_DIR; git -C '${root}' switch -q topic)\nexec git-upload-pack "$@"\n`);
+  chmodSync(join(root, ".git/upload-pack"), 0o755);
+  sh(root, "config", "remote.origin.uploadpack", join(root, ".git/upload-pack"));
+  assert.equal((await finish(repo, changed => repo.pull("main", changed))).code, "switched");
+  assert.deepEqual(["main", "topic", "origin/main"].map(ref => sh(root, "log", "-1", "--format=%s", ref)), ["first", "first", "theirs"]);
+  assert.equal(sh(root, "branch", "--show-current"), "topic");
+});
+
 function conflict(root: string) {
   sh(root, "switch", "-qc", "side");
   write(root, "a.txt", "side\n");
@@ -243,7 +334,7 @@ test("合并冲突、变基、游离状态如实显示，留着冲突标记不�
   await assert.rejects(repo.stage(["a.txt"]), fails("markers"));
   write(root, "a.txt", "both\n");
   await repo.stage(["a.txt"]);
-  assert.equal((await finish(repo, changed => repo.commit("merged", changed))).state, "done");
+  assert.equal((await finish(repo, changed => commit(repo, "merged", changed))).state, "done");
   const [merge] = (await repo.log(0)).commits;
   const detail = await repo.commitDetail(merge!.hash);
   assert.deepEqual([detail.merge, detail.files.files.map(file => file.path)], [true, ["a.txt"]]);

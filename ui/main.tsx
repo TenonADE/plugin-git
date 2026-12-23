@@ -219,7 +219,7 @@ function App({ saved }: { saved: Saved }) {
             ))}
           </div>
           {current && <Sync snapshot={current} busy={busy} run={method => {
-            if (method === "pull") return void request("pull", { repo: current.repo }).catch(fail);
+            if (method === "pull") return void request("pull", { repo: current.repo, branch: current.branch! }).catch(fail);
             if (current.push!.isDefault) setPushing(current);
             else push(current, false);
           }} />}
@@ -249,7 +249,7 @@ function App({ saved }: { saved: Saved }) {
                 draft={draft} onDraft={text => setDrafts(all => ({ ...all, [current.repo]: text }))}
                 act={(method, paths) => { setNotice(undefined); request(method, { repo: current.repo, paths }).catch(fail); }}
                 discard={(group, { path, stamp }) => { setNotice(undefined); request("discard", { repo: current.repo, group, path, stamp }).catch(fail); }}
-                commit={message => { setNotice(undefined); request("commit", { repo: current.repo, message }).catch(fail); }}
+                commit={message => { setNotice(undefined); request("commit", { repo: current.repo, message, version: current.version }).catch(fail); }}
               />
             </div>
             {tab === "history" && <div class="view"><HistoryView key={current.repo} snapshot={current} commit={commit} onCommit={setCommit} /></div>}

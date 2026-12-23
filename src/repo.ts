@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, readFile, readlink, realpath, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
@@ -112,23 +113,31 @@ export class Repo {
     const target = tracked === remote ? ref!.replace(/^refs\/heads\//, "") : undefined;
     // 从 origin/main 拉出来的分支可能还跟踪着 main，推送时用自己的名字，不直接推到默认分支。
     const name = target && (target === branch || !isDefault(target)) ? target : branch;
-    return { remote, branch: name, isDefault: isDefault(name), setUpstream: !upstream || (tracked === remote && name !== target) };
+    return { source: branch, head, remote, branch: name, isDefault: isDefault(name), setUpstream: !upstream || (tracked === remote && name !== target) };
+  }
+
+  private readIndex() {
+    return this.git(["diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z"]);
+  }
+
+  private version({ branch, head }: Pick<Status, "branch" | "head">, index: string) {
+    return createHash("sha256").update(JSON.stringify([branch, head, index])).digest("hex");
   }
 
   async snapshot(id: string): Promise<Snapshot> {
     // 先记下操作结果再读状态，不会出现“已提交”却还列着旧改动。
     const { op } = this;
-    const [status, operation, remotes, outside] = await Promise.all([
-      this.status(), readOperation(this.gitDir), this.git(["remote"]),
-      this.prefix ? this.git(["diff", "--cached", "--name-only", "--no-renames", "-z"]) : undefined,
-    ]);
+    // 指纹要先于列表读取。期间又有暂存时指纹偏旧，提交会被拦下，不会带上没显示的内容。
+    const index = (await this.readIndex()).stdout;
+    const [status, operation, remotes] = await Promise.all([this.status(), readOperation(this.gitDir), this.git(["remote"])]);
     const { groups, ...branch } = status;
     await this.count(groups);
     const names = lines(remotes.stdout);
     return {
-      repo: id, prefix: this.prefix, ...branch, operation,
+      repo: id, prefix: this.prefix, ...branch, version: this.version(status, index), operation,
       groups: { conflicts: cap(groups.conflicts), staged: cap(groups.staged), unstaged: cap(groups.unstaged), untracked: cap(groups.untracked) },
-      outsideStaged: outside ? outside.stdout.split("\0").filter(path => path && !path.startsWith(this.prefix)).length : 0,
+      // 每个文件两段：以冒号开头的状态和路径。
+      outsideStaged: index.split("\0").filter((path, at) => at % 2 === 1 && !path.startsWith(this.prefix)).length,
       hasRemote: names.length > 0, push: await this.pushPlan(status, names), op,
     };
   }
@@ -168,10 +177,10 @@ export class Repo {
 
   async commitDiff(hash: string, path: string, from?: string): Promise<Diff> {
     if (!/^[0-9a-f]{40,64}$/.test(hash)) throw new GitError("gone");
-    return this.patch(["diff", ...DIFF, await this.parentOf(hash), hash, "--", ...from ? [from] : [], path]);
+    return { ...await this.patch(["diff", ...DIFF, await this.parentOf(hash), hash, "--", ...from ? [from] : [], path]), stamp: "" };
   }
 
-  private async patch(args: string[]): Promise<Diff> {
+  private async patch(args: string[]): Promise<Omit<Diff, "stamp">> {
     const { stdout, truncated } = await this.git(args, { limit: MAX_DIFF });
     return { patch: stdout, truncated };
   }
@@ -185,7 +194,12 @@ export class Repo {
   }
 
   async diff(group: Group, path: string): Promise<Diff> {
-    const { from, repository } = await this.entry([group], path);
+    // stamp 先于内容读取，期间文件又变时 stamp 偏旧，丢弃会被拦下。
+    const entry = await this.entry([group], path);
+    return { ...await this.readDiff(group, entry), stamp: entry.stamp };
+  }
+
+  private async readDiff(group: Group, { path, from, repository }: FileEntry): Promise<Omit<Diff, "stamp">> {
     const paths = ["--", ...from ? [from] : [], path];
     if (group === "staged") return this.patch(["diff", "--cached", ...DIFF, ...paths]);
     if (group === "unstaged") return this.patch(["diff", ...DIFF, ...paths]);
@@ -291,7 +305,12 @@ export class Repo {
     return /^(\S*\/)?ssh(\s|$)/.test(command) ? { GIT_SSH_COMMAND: command + " -o BatchMode=yes" } : {};
   }
 
-  async commit(message: string, changed: () => void) {
+  /** version 是用户点提交时界面显示的状态，之后分支或暂存区变了就不提交。 */
+  async commit(message: string, version: string, changed: () => void) {
+    await this.exclusive(async () => {
+      const index = (await this.readIndex()).stdout;
+      if (this.version(await this.status(), index) !== version) throw new GitError("changed");
+    });
     this.start("commit", { message }, changed, async () => {
       const { signal } = this.abort!;
       const { code, output } = await run("git", ["commit", "-F", "-"], { cwd: this.root, group: true, signal, input: message });
@@ -303,20 +322,30 @@ export class Repo {
   async push(plan: PushPlan, confirmed: boolean, changed: () => void) {
     const status = await this.status();
     const current = await this.pushPlan(status, lines((await this.git(["remote"])).stdout));
-    if (!current || current.remote !== plan.remote || current.branch !== plan.branch) throw new GitError("changed");
-    if (current.isDefault && !confirmed) throw new GitError("confirm");
-    // 写明两端的分支，不受 push.default 影响；没有 + 前缀，不会强制覆盖。
-    this.start("push", { target: `${plan.remote}/${plan.branch}` }, changed, git =>
-      git("push", ...current.setUpstream ? ["-u"] : [], "--", plan.remote, `refs/heads/${status.branch}:refs/heads/${plan.branch}`));
+    if (JSON.stringify(current) !== JSON.stringify(plan)) throw new GitError("changed");
+    if (plan.isDefault && !confirmed) throw new GitError("confirm");
+    // 推送确认过的提交，之后的新提交不会带上。写明目标分支，不受 push.default 影响；没有 + 前缀，不会强制覆盖。
+    this.start("push", { target: `${plan.remote}/${plan.branch}` }, changed, async git => {
+      await git("push", "--", plan.remote, `${plan.head}:refs/heads/${plan.branch}`);
+      if (!plan.setUpstream) return;
+      // 按提交推送时 -u 不起作用，自己写入同样的设置。
+      await git("config", `branch.${plan.source}.remote`, plan.remote);
+      await git("config", `branch.${plan.source}.merge`, `refs/heads/${plan.branch}`);
+    });
   }
 
-  async pull(changed: () => void) {
-    const { branch, upstream } = await this.status();
-    if (!branch || !upstream) throw new GitError("gone");
+  /** 只更新用户点拉取时看到的分支。联网期间切换了分支就停下。 */
+  async pull(branch: string, changed: () => void) {
+    const { branch: current, upstream } = await this.status();
+    if (current !== branch) throw new GitError("changed");
+    if (!upstream) throw new GitError("gone");
+    const ref = (await this.git(["rev-parse", "--symbolic-full-name", branch + "@{upstream}"])).stdout.trim();
     const remote = await this.config(`branch.${branch}.remote`);
     this.start("pull", { target: upstream }, changed, async git => {
       if (remote !== ".") await git("fetch", "--", remote);
-      await git("-c", "merge.autoStash=false", "merge", "--ff-only", "@{upstream}");
+      const head = await run("git", ["symbolic-ref", "-q", "HEAD"], { cwd: this.root });
+      if (head.stdout.trim() !== "refs/heads/" + branch) throw new GitError("switched");
+      await git("-c", "merge.autoStash=false", "merge", "--ff-only", ref);
     });
   }
 

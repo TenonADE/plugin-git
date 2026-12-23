@@ -135,6 +135,41 @@ test("改动 · 分组、diff、暂存、丢弃、提交，自动刷新时保留
     await ui.getByRole("dialog").getByRole("button", { name: "删除文件" }).click();
     await expect.poll(() => existsSync(join(root, "AAA.md"))).toBe(false);
 
+    // 确认框打开后文件又变了，不丢弃，让用户再看一眼。
+    const changedAgain = ui.getByRole("alert").filter({ hasText: "内容刚刚又变了" });
+    const discardNew = async () => {
+      await ui.getByRole("dialog").getByRole("button", { name: "删除文件" }).click();
+      await expect(changedAgain).toBeVisible();
+      await ui.getByRole("button", { name: "关闭" }).click();
+    };
+    write(root, "note.md", "第一版\n");
+    await ui.getByRole("button", { name: "删除文件 note.md" }).click();
+    write(root, "note.md", "第二版\n");
+    await discardNew();
+    // 列表已经更新、展开的 diff 还是旧的，也不丢弃。扣住 diff 请求，让旧内容一直显示。
+    await group("未跟踪").getByRole("button", { name: /^note.md/ }).click();
+    await expect(ui.locator("[data-path='note.md'] .line")).toHaveText([/第二版/]);
+    await ui.locator("body").evaluate(() => {
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (this: MessagePort, message: any, ...rest: []) {
+        if (message.payload?.method !== "diff") post.call(this, message, ...rest);
+      };
+    });
+    write(root, "note.md", "第三版\n");
+    write(root, "sign.md", "列表已更新\n");
+    await expect(group("未跟踪")).toContainText("sign.md");
+    await expect(ui.locator("[data-path='note.md'] .line")).toHaveText([/第二版/]);
+    await ui.getByRole("button", { name: "删除文件 note.md" }).click();
+    await discardNew();
+    expect(readFileSync(join(root, "note.md"), "utf8")).toBe("第三版\n");
+    await page.reload();
+    await expect(ui.locator("[data-path='note.md'] .line")).toHaveText([/第三版/]);
+    for (const name of ["note.md", "sign.md"]) {
+      await ui.getByRole("button", { name: "删除文件 " + name }).click();
+      await ui.getByRole("dialog").getByRole("button", { name: "删除文件" }).click();
+      await expect.poll(() => existsSync(join(root, name))).toBe(false);
+    }
+
     // hook 拦下时原样显示输出，说明保留；放行后提交成功。
     write(root, ".git/hooks/pre-commit", "#!/bin/sh\necho 'lint: price.ts 第 4 行不符合规范'\ntest -f .git/pass\n");
     chmodSync(join(root, ".git/hooks/pre-commit"), 0o755);
@@ -179,6 +214,14 @@ test("分支、历史、推送与拉取、合并请求", async () => {
     await shot(page, "push-confirm");
     await dialog.getByRole("button", { name: "取消" }).click();
     expect(sh(remote, "log", "--oneline", "main").split("\n")).toHaveLength(1);
+    // 确认框打开后又有新提交，不推送，刷新后重新确认。
+    await ui.getByRole("button", { name: /^推送/ }).click();
+    sh(root, "commit", "-q", "--allow-empty", "-m", "确认之后的提交");
+    await dialog.getByRole("button", { name: "推送" }).click();
+    await expect(ui.getByRole("alert")).toContainText("内容刚刚又变了");
+    expect(sh(remote, "log", "--oneline", "main").split("\n")).toHaveLength(1);
+    sh(root, "reset", "-q", "--soft", "HEAD^");
+    await expect(ui.getByRole("button", { name: "推送, 61 个提交还没推送" })).toBeVisible();
     await ui.getByRole("button", { name: /^推送/ }).click();
     await dialog.getByRole("button", { name: "推送" }).click();
     await expect(ui.getByText("已推送到 origin/main")).toBeVisible();

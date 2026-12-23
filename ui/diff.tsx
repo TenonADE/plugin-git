@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { Diff as DiffData, FileEntry, Requests } from "../src/messages.ts";
 import { failureOf, request } from "./client.ts";
 import { highlight, languageOf, type Tokens } from "./highlight.ts";
@@ -25,7 +25,7 @@ function Content({ data, path }: { data: DiffData; path: string }) {
   const t = useT();
   const [limit, setLimit] = useState(FOLD);
   const [colors, setColors] = useState<{ hunks: unknown; tokens: Tokens[] }>();
-  const patch = useMemo(() => parsePatch(data.patch), [data]);
+  const patch = useMemo(() => parsePatch(data.patch), [data.patch]);
   const hunks = useMemo(() => firstLines(patch.hunks, limit), [patch, limit]);
   useEffect(() => {
     const language = languageOf(path);
@@ -57,8 +57,8 @@ function Content({ data, path }: { data: DiffData; path: string }) {
 
 type Source = Requests["diff"][0];
 
-/** stamp 变化时重新读取，新内容到达前继续显示旧的，避免闪动和跳动。 */
-export function Diff({ source, stamp }: { source: Source; stamp: string }) {
+/** stamp 变化时重新读取，新内容到达前继续显示旧的，避免闪动和跳动。onShown 报告正在显示的是哪一版。 */
+export function Diff({ source, stamp, onShown }: { source: Source; stamp: string; onShown?(stamp: string | undefined): void }) {
   const [data, setData] = useState<DiffData>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -67,7 +67,7 @@ export function Diff({ source, stamp }: { source: Source; stamp: string }) {
       result => {
         if (!current) return;
         setError(undefined);
-        setData(old => old?.patch === result.patch && old.truncated === result.truncated ? old : result);
+        setData(result);
       },
       reason => {
         // 文件刚被处理掉，下一次刷新会从列表里消失。
@@ -76,6 +76,10 @@ export function Diff({ source, stamp }: { source: Source; stamp: string }) {
       });
     return () => { current = false; };
   }, [JSON.stringify(source), stamp]);
+  useLayoutEffect(() => {
+    onShown?.(data?.stamp);
+    return () => onShown?.(undefined);
+  }, [data?.stamp]);
   return (
     <div class="diff">
       {error !== undefined ? <pre class="diff-note">{error}</pre> : data ? <Content data={data} path={source.path} /> : <p class="diff-note"><Spinner /></p>}
@@ -89,8 +93,8 @@ export function Count({ additions, deletions }: { additions?: number; deletions?
 }
 
 /** 一个文件：点开后在下面显示 diff。 */
-export function FileRow({ file, open, source, onToggle, children }: {
-  file: FileEntry; open: boolean; source: Source; onToggle(): void; children?: ComponentChildren;
+export function FileRow({ file, open, source, onToggle, onShown, children }: {
+  file: FileEntry; open: boolean; source: Source; onToggle(): void; onShown?(stamp: string | undefined): void; children?: ComponentChildren;
 }) {
   const t = useT();
   const path = file.path.replace(/\/$/, "");
@@ -113,7 +117,7 @@ export function FileRow({ file, open, source, onToggle, children }: {
         <>
           {from && <p class="diff-note">{from} → {path}</p>}
           {submodule?.dirty && <p class="diff-note">{t.submoduleDirty}</p>}
-          <Diff source={source} stamp={file.stamp} />
+          <Diff source={source} stamp={file.stamp} onShown={onShown} />
         </>
       ))}
     </li>
