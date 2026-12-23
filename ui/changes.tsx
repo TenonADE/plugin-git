@@ -36,14 +36,14 @@ function DiscardDialog({ group, file, staged, onConfirm, onClose }: Doomed & { s
   );
 }
 
-function CommitBox({ snapshot, draft, onDraft, busy, commit }: Pick<ChangesProps, "snapshot" | "draft" | "onDraft" | "busy" | "commit">) {
+function CommitBox({ snapshot, draft, onDraft, busy, stale, commit }: Pick<ChangesProps, "snapshot" | "draft" | "onDraft" | "busy" | "commit"> & { stale: boolean }) {
   const t = useT();
   const input = useRef<HTMLTextAreaElement>(null);
   const { groups, operation, outsideStaged } = snapshot;
   const count = groups.staged.total;
   const merging = operation?.kind === "merge";
   const blocked = groups.conflicts.total ? t.needResolve : count + outsideStaged === 0 && !merging ? t.needStage : undefined;
-  const ready = !blocked && !busy && draft.trim() !== "";
+  const ready = !blocked && !busy && !stale && draft.trim() !== "";
   useEffect(() => {
     const { style } = input.current!;
     style.height = "auto";
@@ -68,14 +68,19 @@ function CommitBox({ snapshot, draft, onDraft, busy, commit }: Pick<ChangesProps
 export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, discard, commit }: ChangesProps) {
   const t = useT();
   const [doomed, setDoomed] = useState<Doomed>();
-  /** 展开的文件正在显示哪一版 diff，列表可能已经更新。 */
-  const seen = useRef(new Map<string, string | undefined>());
+  /** 展开的文件正在显示哪一版 diff。 */
+  const [seen, setSeen] = useState<ReadonlyMap<string, string | undefined>>(new Map());
   const { repo, groups, operation, prefix } = snapshot;
   const shown = ORDER.filter(group => groups[group].total);
   const toggle = (key: string) => {
     const next = new Set(open);
     if (!next.delete(key)) next.add(key);
     onOpen(next);
+  };
+  /** 展开了，但显示的还不是列表里的这一版。等看到最新内容才能丢弃或提交。 */
+  const stale = (group: Group, file: FileEntry) => {
+    const key = fileKey(group, file.path);
+    return open.has(key) && !file.repository && seen.get(key) !== file.stamp;
   };
   /** 暂存只对提交指针变了的子模块有意义，别的仓库不能暂存进来。 */
   const stageable = (file: FileEntry) => !file.repository && file.submodule?.commits !== false;
@@ -86,7 +91,7 @@ export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, dis
     return (
       <>
         {file.canDiscard && group !== "conflicts" && (
-          <Button icon variant="ghost" title={drop} aria-label={`${drop} ${file.path}`} disabled={busy} onClick={() => setDoomed({ group, file: { ...file, stamp: seen.current.get(fileKey(group, file.path)) ?? file.stamp } })}>{group === "untracked" ? <Trash2 /> : <Undo2 />}</Button>
+          <Button icon variant="ghost" title={drop} aria-label={`${drop} ${file.path}`} disabled={busy || stale(group, file)} onClick={() => setDoomed({ group, file })}>{group === "untracked" ? <Trash2 /> : <Undo2 />}</Button>
         )}
         {stageable(file) && <Button icon variant="ghost" title={label} aria-label={`${label} ${file.path}`} disabled={busy} onClick={() => act("stage", [file.path])}>{group === "conflicts" ? <Check /> : <Plus />}</Button>}
       </>
@@ -119,7 +124,7 @@ export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, dis
               {groups[group].files.map(file => {
                 const key = fileKey(group, file.path);
                 return (
-                  <FileRow key={key} file={file} open={open.has(key)} source={{ repo, group, path: file.path }} onToggle={() => toggle(key)} onShown={stamp => seen.current.set(key, stamp)}>
+                  <FileRow key={key} file={file} open={open.has(key)} source={{ repo, group, path: file.path }} onToggle={() => toggle(key)} onShown={stamp => setSeen(all => new Map(all).set(key, stamp))}>
                     <span class="file-actions">{actions(group, file)}</span>
                   </FileRow>
                 );
@@ -129,7 +134,7 @@ export function Changes({ snapshot, open, onOpen, draft, onDraft, busy, act, dis
           </section>
         ))}
       </div>
-      {committable && (shown.length > 0 || operation || snapshot.outsideStaged > 0 || draft) && <CommitBox snapshot={snapshot} draft={draft} onDraft={onDraft} busy={busy} commit={commit} />}
+      {committable && (shown.length > 0 || operation || snapshot.outsideStaged > 0 || draft) && <CommitBox snapshot={snapshot} draft={draft} onDraft={onDraft} busy={busy} stale={groups.staged.files.some(file => stale("staged", file))} commit={commit} />}
       {doomed && (
         <DiscardDialog
           {...doomed} staged={groups.staged.files.some(file => file.path === doomed.file.path)}
