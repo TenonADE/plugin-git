@@ -147,6 +147,9 @@ function App({ saved }: { saved: Saved }) {
           setPulls(message);
       }
     });
+    const ready = request("start", { repo: saved.repo });
+    ready.catch(fail);
+    // 由链接打开时目标已经在等，登记后马上回调。
     panel.onOpen(target => {
       if (target.type !== "diff") return;
       setNotice(undefined);
@@ -159,8 +162,6 @@ function App({ saved }: { saved: Saved }) {
         setReveal(found.path);
       }).catch(fail);
     });
-    const ready = request("start", { repo: saved.repo });
-    ready.catch(fail);
     reportVisibility();
   }, []);
 
