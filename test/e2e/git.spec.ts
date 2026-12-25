@@ -1,6 +1,5 @@
 // 真实 daemon 从 ./package 安装插件，在真实 Electron 桌面端里操作。仓库和远端都是临时目录里的。
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "../../../../desktop/node_modules/@playwright/test/index.mjs";
 import { freePort, startDaemon, stop, tenon, withDesktop } from "../../../../desktop/e2e/desktop.ts";
@@ -443,14 +442,15 @@ test("远端电脑上的任务同样可用，不在仓库里时说明", async ()
       await expect(web(page).getByText("这个文件夹里没有 git 仓库")).toBeVisible();
       await shot(page, "no-repo");
 
-      const url = new URL(tenon(host, "pair").link);
+      const { name, link } = tenon(host, "pair");
+      const url = new URL(link);
       url.searchParams.delete("addr");
       url.searchParams.set("addr", `127.0.0.1:${port}`);
       await page.getByRole("button", { name: "添加电脑", exact: true }).click();
       await page.getByLabel("配对链接", { exact: true }).fill(url.toString());
       await page.getByRole("button", { name: "配对并连接" }).click();
-      await expect(nav.getByRole("group", { name: hostname() })).toContainText("remote-app");
-      await page.getByRole("button", { name: `${hostname()} 的更多操作` }).click();
+      await expect(nav.getByRole("group", { name })).toContainText("remote-app");
+      await page.getByRole("button", { name: `${name} 的更多操作` }).click();
       await page.getByRole("menuitem", { name: "在这台电脑上新建任务" }).click();
       const open = sidebar(page).getByRole("button", { name: "Git", exact: true });
       if (!await open.isVisible()) await page.keyboard.press(`${key}+Backslash`);
