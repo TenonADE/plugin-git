@@ -2,7 +2,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test } from "../../../../desktop/node_modules/@playwright/test/index.mjs";
-import { freePort, startDaemon, stop, tenon, withDesktop } from "../../../../desktop/e2e/desktop.ts";
+import { freePort, openAddComputer, startDaemon, stop, tenon, withDesktop } from "../../../../desktop/e2e/desktop.ts";
 import { gitEnv, init, sh, withRemote, write } from "../helpers.ts";
 
 type Page = Awaited<ReturnType<Parameters<Parameters<typeof withDesktop>[1]>[0]>>;
@@ -446,12 +446,13 @@ test("远端电脑上的任务同样可用，不在仓库里时说明", async ()
       const url = new URL(link);
       url.searchParams.delete("addr");
       url.searchParams.set("addr", `127.0.0.1:${port}`);
-      await page.getByRole("button", { name: "添加电脑", exact: true }).click();
+      await openAddComputer(page);
       await page.getByLabel("配对链接", { exact: true }).fill(url.toString());
       await page.getByRole("button", { name: "配对并连接" }).click();
-      await expect(nav.getByRole("group", { name })).toContainText("remote-app");
-      await page.getByRole("button", { name: `${name} 的更多操作` }).click();
-      await page.getByRole("menuitem", { name: "在这台电脑上新建任务" }).click();
+      // 两台同名，刚配对的排在后面。
+      await expect(nav.getByRole("group", { name }).last()).toContainText("remote-app");
+      await page.getByRole("button", { name: `${name} 的更多操作` }).last().click();
+      await page.getByRole("menuitem", { name: "在这台电脑上新建对话" }).click();
       const open = sidebar(page).getByRole("button", { name: "Git", exact: true });
       if (!await open.isVisible()) await page.keyboard.press(`${key}+Backslash`);
       await open.click();
