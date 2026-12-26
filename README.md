@@ -29,7 +29,7 @@ pnpm e2e
 tenon plugin install ./package
 ```
 
-`pnpm e2e` 用同级 `desktop` 的 Playwright 启动真实 daemon 和桌面端，截图在 `/tmp/tn-w2-git/`。测试只使用临时仓库和本地 bare 仓库。
+`pnpm e2e` 用同级 `desktop` 的 Playwright 启动真实 daemon 和桌面端，截图在系统临时目录下的 `tn-w2-git/`。并行跑多份测试时，给每份设置不同的 `TMPDIR`。测试只使用临时仓库和本地 bare 仓库。
 
 | 位置 | 内容 |
 | --- | --- |

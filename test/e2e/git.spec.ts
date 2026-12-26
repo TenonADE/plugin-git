@@ -1,5 +1,6 @@
 // 真实 daemon 从 ./package 安装插件，在真实 Electron 桌面端里操作。仓库和远端都是临时目录里的。
 import { chmodSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test } from "../../../../desktop/node_modules/@playwright/test/index.mjs";
 import { freePort, openAddComputer, startDaemon, stop, tenon, withDesktop } from "../../../../desktop/e2e/desktop.ts";
@@ -8,7 +9,7 @@ import { gitEnv, init, sh, withRemote, write } from "../helpers.ts";
 type Page = Awaited<ReturnType<Parameters<Parameters<typeof withDesktop>[1]>[0]>>;
 
 const plugin = resolve(import.meta.dirname, "../../package");
-const shots = "/tmp/tn-w2-git";
+const shots = join(tmpdir(), "tn-w2-git");
 mkdirSync(shots, { recursive: true });
 const key = process.platform === "darwin" ? "Meta" : "Control";
 
