@@ -95,7 +95,7 @@ main { display: flex; flex-direction: column; height: 100%; }
 .pull-request li { display: flex; gap: 8px; justify-content: space-between; padding: 2px 0 2px 14px; }
 .pull-request li > :last-child { flex: none; }
 
-.group { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px; background: var(--tn-surface-app); }
+.group { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px; background: var(--tn-surface-panel, var(--tn-surface-app)); }
 .group h2 { flex: none; font-size: 12px; font-weight: 600; color: var(--tn-text-primary); }
 .group .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; white-space: nowrap; color: var(--tn-text-tertiary); }
 .group .button { height: 22px; padding: 0 6px; }
@@ -103,7 +103,7 @@ main { display: flex; flex-direction: column; height: 100%; }
 
 .file-row { display: flex; align-items: center; padding-right: 8px; }
 .file-row:hover { background: var(--tn-surface-hover); }
-.file-row.open { position: sticky; top: 32px; z-index: 1; background: linear-gradient(var(--tn-surface-selected), var(--tn-surface-selected)), var(--tn-surface-app); }
+.file-row.open { position: sticky; top: 32px; z-index: 1; background: linear-gradient(var(--tn-surface-selected), var(--tn-surface-selected)), var(--tn-surface-panel, var(--tn-surface-app)); }
 .file-name { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; height: 28px; padding: 0 6px 0 12px; text-align: left; background: none; border: 0; }
 .file-name .name { flex: 0 1 auto; color: var(--tn-text-primary); }
 /* 目录放不下时省略开头，留住离文件最近的一段。 */
