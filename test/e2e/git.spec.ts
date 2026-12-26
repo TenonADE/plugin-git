@@ -377,7 +377,8 @@ test("多仓库切换、冲突、变基、游离、空仓库，英文深色窄�
 
     // 英文、深色、最窄。
     await page.getByRole("button", { name: "设置", exact: true }).click();
-    await page.getByRole("combobox", { name: "语言" }).selectOption("en");
+    await page.getByRole("combobox", { name: "语言" }).click();
+    await page.locator('[data-open] [role="listbox"]').getByRole("option", { name: "English", exact: true }).click();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.evaluate(() => (window as any).tenon.setTheme({ appearance: "dark" }));
     await expect(ui.getByText("Rebase in progress on topic, step 1 of 1")).toBeVisible();
