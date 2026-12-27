@@ -100,7 +100,7 @@ test("改动 · 分组、diff、暂存、丢弃、提交，自动刷新时保留
     await expect(ui.locator(".line.add .token").first()).toBeVisible();
     await shot(page, "changes-light");
 
-    // 助手继续改文件：不用手动刷新，展开的 diff 跟着更新，滚动位置不跳。
+    // Agent 继续改文件：不用手动刷新，展开的 diff 跟着更新，滚动位置不跳。
     const scroll = ui.locator("[data-scroll=changes]");
     await scroll.evaluate(node => { node.scrollTop = 120; });
     expect(await scroll.evaluate(node => node.scrollTop)).toBe(120);
@@ -240,7 +240,7 @@ test("分支、历史、推送与拉取、合并请求", async () => {
     await expect(ui.getByText("已推送到 origin/main")).toBeVisible();
     expect(sh(remote, "log", "-1", "--format=%s", "main")).toBe("改写第二行");
 
-    // 历史：分页、查看提交、返回后位置不变；助手提交后自动出现。
+    // 历史：分页、查看提交、返回后位置不变；Agent 提交后自动出现。
     await ui.getByRole("tab", { name: "历史" }).click();
     const list = ui.getByRole("list", { name: "历史" });
     await expect(list.getByRole("listitem")).toHaveCount(50);
@@ -256,8 +256,8 @@ test("分支、历史、推送与拉取、合并请求", async () => {
     await ui.locator("[data-scroll=history]").evaluate(node => { node.scrollTop = 900; });
     const row = list.getByRole("button", { name: /改进第 40 处/ });
     const before = (await row.boundingBox())!.y;
-    sh(root, "commit", "-q", "--allow-empty", "-m", "助手的提交");
-    await expect(list).toContainText("助手的提交");
+    sh(root, "commit", "-q", "--allow-empty", "-m", "Agent 的提交");
+    await expect(list).toContainText("Agent 的提交");
     expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThan(2);
 
     // 新建分支并发布，不需要确认；gh 有结果时显示合并请求。
