@@ -44,7 +44,7 @@ const zh = {
   noRemote: "这个仓库没有设置远端",
   upstreamGone: (upstream: string) => `远端分支 ${upstream} 已不存在`,
   noUpstream: "这个分支还没推送过",
-  diverged: (ahead: number, behind: number) => `本地有 ${ahead} 个新提交，远端也有 ${behind} 个，无法直接推送或拉取。请让助手或在终端里合并或变基。`,
+  diverged: (ahead: number, behind: number) => `本地有 ${ahead} 个新提交，远端也有 ${behind} 个，无法直接推送或拉取。请让 Agent 或在终端里合并或变基。`,
   confirmPush: (target: string) => `推送到 ${target}？`,
   confirmPushBody: (n: number) => n ? `这是默认分支。推送后，这 ${n} 个提交会直接进入主线，其他人会立即看到。` : "这是默认分支。推送后，内容会直接进入主线，其他人会立即看到。",
 
@@ -67,7 +67,7 @@ const zh = {
   deleteFile: "删除文件",
   moreFiles: (n: number) => `还有 ${n} 个文件没有列出`,
   clean: "没有未提交的改动",
-  cleanHint: "助手或你修改文件后，会自动显示在这里。",
+  cleanHint: "Agent 或你修改文件后，会自动显示在这里。",
 
   confirmDiscard: (name: string) => `丢弃 ${name} 的改动？`,
   confirmDelete: (name: string) => `删除 ${name}？`,
@@ -95,9 +95,9 @@ const zh = {
       case "merge": return `正在合并。${next}${conflicts ? "再提交即可完成。" : "提交后完成合并。"}`;
       case "cherry-pick": return `正在拣选提交。${next}${conflicts ? "再提交即可。" : "提交后完成。"}`;
       case "revert": return `正在撤销一个提交。${next}${conflicts ? "再提交即可。" : "提交后完成。"}`;
-      case "rebase": return `正在变基${branch ? ` ${branch}` : ""}${progress}。${next}${conflicts ? "再" : "请"}让助手或在终端里继续（git rebase --continue）或放弃（git rebase --abort）。`;
-      case "am": return `正在应用补丁${progress}。${next}${conflicts ? "再" : "请"}让助手或在终端里继续（git am --continue）或放弃（git am --abort）。`;
-      case "bisect": return "正在二分查找问题提交，请让助手或在终端里继续。结束用 git bisect reset。";
+      case "rebase": return `正在变基${branch ? ` ${branch}` : ""}${progress}。${next}${conflicts ? "再" : "请"}让 Agent 或在终端里继续（git rebase --continue）或放弃（git rebase --abort）。`;
+      case "am": return `正在应用补丁${progress}。${next}${conflicts ? "再" : "请"}让 Agent 或在终端里继续（git am --continue）或放弃（git am --abort）。`;
+      case "bisect": return "正在二分查找问题提交，请让 Agent 或在终端里继续。结束用 git bisect reset。";
     }
   },
   finishFirst: "先完成或放弃正在进行的操作",
@@ -115,7 +115,7 @@ const zh = {
     hostKey: "这台电脑还没有确认过远端的身份。请先在终端里运行一次 git fetch，核对并确认后再试。",
     network: "连不上远端，请检查网络后重试。",
     rejected: "远端有你本地没有的提交。请先拉取，再推送。",
-    diverged: "本地和远端都有新提交，不能直接接上。没有改动任何文件，请让助手或在终端里合并或变基。",
+    diverged: "本地和远端都有新提交，不能直接接上。没有改动任何文件，请让 Agent 或在终端里合并或变基。",
     locked: "另一个 git 操作正在进行，稍后再试。如果一直这样，可能是上次操作中断留下了锁文件。",
     overwrite: "有未提交的改动会被覆盖，git 已停止。请先提交这些改动。",
     identity: "还没有设置提交者。请在终端里运行 git config --global user.name 和 user.email 设置姓名和邮箱。",
@@ -200,7 +200,7 @@ const en: typeof zh = {
   noRemote: "This repository has no remote",
   upstreamGone: upstream => `The remote branch ${upstream} no longer exists`,
   noUpstream: "This branch hasn't been pushed yet",
-  diverged: (ahead, behind) => `You have ${ahead} new and the remote has ${behind} new commits, so a direct push or pull won't work. Merge or rebase in a terminal, or ask the assistant.`,
+  diverged: (ahead, behind) => `You have ${ahead} new and the remote has ${behind} new commits, so a direct push or pull won't work. Merge or rebase in a terminal, or ask the agent.`,
   confirmPush: target => `Push to ${target}?`,
   confirmPushBody: n => `This is the default branch. ${n ? `${n === 1 ? "This commit goes" : `These ${n} commits go`}` : "Your work goes"} straight to the main line and others will see it right away.`,
 
@@ -219,7 +219,7 @@ const en: typeof zh = {
   deleteFile: "Delete file",
   moreFiles: n => `${n} more files not listed`,
   clean: "No uncommitted changes",
-  cleanHint: "Edits by you or the assistant show up here automatically.",
+  cleanHint: "Edits by you or the agent show up here automatically.",
 
   confirmDiscard: name => `Discard changes in ${name}?`,
   confirmDelete: name => `Delete ${name}?`,
@@ -248,9 +248,9 @@ const en: typeof zh = {
       case "merge": return `Merge in progress. ${say("commit to finish it.")}`;
       case "cherry-pick": return `Cherry-pick in progress. ${say("commit to finish it.")}`;
       case "revert": return `Revert in progress. ${say("commit to finish it.")}`;
-      case "rebase": return `Rebase in progress${branch ? ` on ${branch}` : ""}${progress}. ${say("continue (git rebase --continue) or stop (git rebase --abort) in a terminal, or ask the assistant.")}`;
-      case "am": return `Applying patches${progress}. ${say("continue (git am --continue) or stop (git am --abort) in a terminal, or ask the assistant.")}`;
-      case "bisect": return "Bisect in progress. Continue in a terminal or ask the assistant. End it with git bisect reset.";
+      case "rebase": return `Rebase in progress${branch ? ` on ${branch}` : ""}${progress}. ${say("continue (git rebase --continue) or stop (git rebase --abort) in a terminal, or ask the agent.")}`;
+      case "am": return `Applying patches${progress}. ${say("continue (git am --continue) or stop (git am --abort) in a terminal, or ask the agent.")}`;
+      case "bisect": return "Bisect in progress. Continue in a terminal or ask the agent. End it with git bisect reset.";
     }
   },
   finishFirst: "Finish or stop the operation in progress first",
@@ -266,7 +266,7 @@ const en: typeof zh = {
     hostKey: "This computer hasn't confirmed the remote's identity. Run git fetch once in a terminal, check and accept it, then try again.",
     network: "Can't reach the remote. Check the network and try again.",
     rejected: "The remote has commits you don't have. Pull first, then push.",
-    diverged: "Both sides have new commits, so this needs a merge or rebase. No files were changed. Use a terminal or ask the assistant.",
+    diverged: "Both sides have new commits, so this needs a merge or rebase. No files were changed. Use a terminal or ask the agent.",
     locked: "Another git operation is running. Try again shortly. If this keeps happening, an interrupted operation may have left a lock file.",
     overwrite: "Uncommitted changes would be overwritten, so git stopped. Commit them first.",
     identity: "No author is set. Run git config --global user.name and user.email in a terminal to set your name and email.",

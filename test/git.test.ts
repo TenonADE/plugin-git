@@ -303,7 +303,7 @@ test("拉取时切换了分支就停下，两个分支都不动", async t => {
   sh(other, "push", "-q");
   const repo = await open(root);
   await assert.rejects(repo.pull("topic", () => {}), fails("changed"));
-  // 用 fetch 启动的命令模拟联网期间助手切换分支。
+  // 用 fetch 启动的命令模拟联网期间 Agent 切换分支。
   write(root, ".git/upload-pack", `#!/bin/sh\n(unset GIT_DIR; git -C '${root}' switch -q topic)\nexec git-upload-pack "$@"\n`);
   chmodSync(join(root, ".git/upload-pack"), 0o755);
   sh(root, "config", "remote.origin.uploadpack", join(root, ".git/upload-pack"));
