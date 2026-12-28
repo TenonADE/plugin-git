@@ -62,7 +62,7 @@ const zh = {
   stageAll: "全部暂存",
   resolved: "标为已解决",
   unstage: "取消暂存",
-  unstageAll: "全部取消",
+  unstageAll: "全部取消暂存",
   discard: "丢弃改动",
   deleteFile: "删除文件",
   moreFiles: (n: number) => `还有 ${n} 个文件没有列出`,
@@ -106,7 +106,7 @@ const zh = {
     commit: "正在提交…", push: "正在推送…", pull: "正在拉取…", fetch: "正在检查远端…", switch: "正在切换分支…", create: "正在新建分支…",
   } satisfies Record<OpKind, string>,
   done: (kind: OpKind, target = "") => ({
-    commit: "已提交", push: `已推送到 ${target}`, pull: `已和 ${target} 同步`, fetch: "已检查远端", switch: `已切换到 ${target}`, create: `已新建并切换到 ${target}`,
+    commit: "已提交", push: `已推送到 ${target}`, pull: `已从 ${target} 拉取`, fetch: "已检查远端", switch: `已切换到 ${target}`, create: `已新建并切换到 ${target}`,
   })[kind],
   failed: { commit: "提交失败", push: "推送失败", pull: "拉取失败", fetch: "检查远端失败", switch: "切换分支失败", create: "新建分支失败" } satisfies Record<OpKind, string>,
   error: "操作失败",
@@ -257,7 +257,7 @@ const en: typeof zh = {
 
   running: { commit: "Committing…", push: "Pushing…", pull: "Pulling…", fetch: "Checking the remote…", switch: "Switching branch…", create: "Creating branch…" },
   done: (kind, target = "") => ({
-    commit: "Committed", push: `Pushed to ${target}`, pull: `Up to date with ${target}`, fetch: "Checked the remote", switch: `Switched to ${target}`, create: `Created and switched to ${target}`,
+    commit: "Committed", push: `Pushed to ${target}`, pull: `Pulled from ${target}`, fetch: "Checked the remote", switch: `Switched to ${target}`, create: `Created and switched to ${target}`,
   })[kind],
   failed: { commit: "Commit failed", push: "Push failed", pull: "Pull failed", fetch: "Couldn't check the remote", switch: "Couldn't switch branch", create: "Couldn't create branch" },
   error: "That didn't work",
