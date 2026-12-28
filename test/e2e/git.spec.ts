@@ -292,7 +292,7 @@ test("分支、历史、推送与拉取、合并请求", async () => {
     sh(other, "push", "-q");
     await ui.getByRole("button", { name: /^刷新/ }).click();
     await ui.getByRole("button", { name: "拉取, 远端有 1 个新提交" }).click();
-    await expect(ui.getByText("已和 origin/main 同步")).toBeVisible();
+    await expect(ui.getByText("已从 origin/main 拉取")).toBeVisible();
     expect(sh(root, "log", "-1", "--format=%s")).toBe("同事的提交");
     sh(other, "commit", "-q", "--allow-empty", "-m", "同事又提交");
     sh(other, "push", "-q");
