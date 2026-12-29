@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import type { Diff as DiffData, FileEntry, Requests } from "../src/messages.ts";
+import { MobileDiff } from "./mobile-diff.tsx";
 import { failureOf, request } from "./client.ts";
 import { highlight, languageOf, type Tokens } from "./highlight.ts";
 import { firstLines, parsePatch, type Line } from "./parse.ts";
@@ -59,6 +60,7 @@ type Source = Requests["diff"][0];
 
 /** stamp 变化时重新读取，新内容到达前继续显示旧的，避免闪动和跳动。onShown 报告正在显示的是哪一版。 */
 export function Diff({ source, stamp, onShown }: { source: Source; stamp: string; onShown?(stamp: string | undefined): void }) {
+  const t = useT();
   const [data, setData] = useState<DiffData>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -72,7 +74,8 @@ export function Diff({ source, stamp, onShown }: { source: Source; stamp: string
       reason => {
         // 文件刚被处理掉，下一次刷新会从列表里消失。
         const { code, detail } = failureOf(reason);
-        if (current && code !== "gone") setError(detail);
+        if (current && MOBILE) setError(detail || t.errors[code] || t.error);
+        else if (current && code !== "gone") setError(detail);
       });
     return () => { current = false; };
   }, [JSON.stringify(source), stamp]);
@@ -101,6 +104,13 @@ export function FileRow({ file, open, source, onToggle, onShown, children }: {
   const at = path.lastIndexOf("/") + 1;
   const { submodule, repository, from } = file;
   const status = submodule ? t.submodule : t.status[file.status];
+  const content = open && (repository ? <p class="diff-note">{t.otherRepo}</p> : (
+    <>
+      {from && <p class="diff-note">{from} → {path}</p>}
+      {submodule?.dirty && <p class="diff-note">{t.submoduleDirty}</p>}
+      <Diff source={source} stamp={file.stamp} onShown={onShown} />
+    </>
+  ));
   return (
     <li class="file" data-path={file.path}>
       <div class={"file-row" + (open ? " open" : "")}>
@@ -113,13 +123,7 @@ export function FileRow({ file, open, source, onToggle, onShown, children }: {
         </button>
         {children}
       </div>
-      {open && (repository ? <p class="diff-note">{t.otherRepo}</p> : (
-        <>
-          {from && <p class="diff-note">{from} → {path}</p>}
-          {submodule?.dirty && <p class="diff-note">{t.submoduleDirty}</p>}
-          <Diff source={source} stamp={file.stamp} onShown={onShown} />
-        </>
-      ))}
+      {MOBILE && open ? <MobileDiff path={path} status={status} onBack={onToggle}>{content}</MobileDiff> : content}
     </li>
   );
 }

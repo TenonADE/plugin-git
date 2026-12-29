@@ -1,0 +1,128 @@
+html {
+  -webkit-text-size-adjust: 100%;
+  --tn-border-default: var(--tn-border-subtle);
+  --tn-surface-sunken: var(--tn-surface-field);
+  --tn-surface-popover: var(--tn-surface-raised);
+}
+body {
+  font: var(--tn-type-ui)/var(--tn-type-ui-line) var(--tn-font-sans);
+  background: var(--tn-surface-raised);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+button, .button, .button.icon, .link, .file-name, .item, .pull-request summary {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+button, .button, .button.icon, .picker, .file-name, .sync .button, .group .button, .popover input {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.button.danger { background: var(--tn-status-error-solid); color: var(--tn-accent-text); }
+svg, .picker svg:last-child { width: var(--tn-size-icon); height: var(--tn-size-icon); }
+.button.icon svg { width: var(--tn-size-icon-toolbar); height: var(--tn-size-icon-toolbar); }
+.button, .picker, .tabs button, .group h2, .pull-request, .banner, .diff-note { font-size: var(--tn-type-ui); }
+.muted, .folder, .meta, .popover h3, .group .hint, .commit-head pre { font-size: var(--tn-type-meta); }
+.tag, .total, .count, .line .number { font-size: var(--tn-type-micro); line-height: var(--tn-type-micro-line); }
+.banner pre, .dialog-body .path { font-size: var(--tn-type-code); }
+dialog h2, .commit-head h2 { font-size: var(--tn-type-title); }
+dialog, .popover { box-shadow: var(--tn-shadow-2); }
+dialog::backdrop { background: var(--tn-surface-overlay); }
+.dialog-actions, .commit-actions, .meta, .bar, .sync, .tabs, .group, .pull-request li { flex-wrap: wrap; }
+.commit-actions .button { margin-left: auto; }
+.popover input, .commit textarea { min-height: max(44px, 2em); font-size: max(1rem, var(--tn-type-ui)); }
+/* 系统字号或屏幕方向改变时，按当前行数调整提交框。 */
+@supports (field-sizing: content) {
+  .commit textarea { field-sizing: content; height: auto !important; }
+}
+.new-branch { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.new-branch input { min-width: 0; }
+.popover {
+  position: fixed;
+  top: min(48px, 15vh);
+  max-height: 80vh;
+  margin: auto;
+}
+.item { flex-wrap: wrap; }
+.item .name { flex-basis: 4em; white-space: normal; }
+.picker { flex: 1; padding-inline: var(--tn-space-4); }
+.picker span { text-align: left; }
+.top { padding-top: var(--tn-space-4); }
+.bar, .tabs, .sync { gap: var(--tn-space-4); }
+.tabs button, .sync .button { padding-inline: var(--tn-space-4); }
+.tabs button { white-space: normal; }
+.sync { margin-left: auto; }
+.banner > .button.icon { margin: 0; }
+.pull-request { padding-block: 0; }
+.pull-request .name { white-space: normal; }
+.pull-request .link .muted { flex: none; white-space: nowrap; }
+.pull-request .facts, .pull-request details { margin: 0 0 var(--tn-space-4); }
+.pull-request summary { line-height: max(44px, 1.5em); }
+
+/* 横屏开键盘或大字号时，整页仍能上下滚到提交框。列表各自保留滚动位置。 */
+main { overflow-y: auto; }
+.top, .banners { flex: none; }
+.view { flex: 1 0 auto; }
+.scroll { flex: 1 0 max(10em, 36vh); height: 0; overscroll-behavior: auto; }
+.group {
+  position: static;
+  min-height: 44px;
+  height: auto;
+  gap: var(--tn-space-4);
+  background: var(--tn-surface-raised);
+}
+.group h2 { max-width: 100%; }
+.group .button { margin-left: auto; font-size: var(--tn-type-meta); }
+.file-row { container-type: inline-size; padding-right: var(--tn-space-4); }
+@container (width < 15em) {
+  .folder { display: none; }
+  .file-name .name { max-width: 65%; }
+}
+.file-row.open { position: static; background: var(--tn-surface-selected); }
+.file-name { gap: var(--tn-space-4); overflow: hidden; }
+.file-name .name { flex-shrink: 0; max-width: 58%; }
+.file-name .tag { flex-shrink: 1; min-width: 0; }
+.file-name .count { flex-shrink: 1; min-width: 0; flex-wrap: wrap; gap: 0 var(--tn-space-4); }
+.file-name .count > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commits button { padding-block: var(--tn-space-4); }
+.commits .subject { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.commits .refs { flex-wrap: nowrap; overflow: hidden; }
+.commits .meta { flex-wrap: nowrap; }
+.meta time { max-width: 100%; }
+.commits .meta code { flex: none; }
+.commits .meta time { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back { display: none; }
+
+dialog.mobile-diff {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: var(--tn-surface-code);
+  box-shadow: none;
+}
+.mobile-diff[open] { display: flex; flex-direction: column; }
+.mobile-diff header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tn-space-4);
+  max-height: 35%;
+  overflow-y: auto;
+  padding: var(--tn-space-8) var(--tn-space-12);
+  background: var(--tn-surface-raised);
+  font-size: var(--tn-type-meta);
+}
+.mobile-diff .diff-note { flex-shrink: 0; max-height: 30%; overflow-y: auto; }
+.diff { flex: 1; overflow: auto; font: var(--tn-type-code)/var(--tn-type-code-line) var(--tn-font-mono); }
+.hunk { min-width: 100%; width: max-content; }
+.line { grid-template-columns: 5ch 2ch auto; }
+.line .number { align-self: center; }
+.line code { white-space: pre; overflow-wrap: normal; }
+.token, [data-appearance="dark"] .token { color: inherit; }

@@ -8,7 +8,7 @@ await build({
 });
 // 网页不能联网，依赖全部打进来。语法高亮按语言拆开，用到才读取。
 await build({
-  entryPoints: ["ui/main.tsx"], outdir: "package/ui", chunkNames: "chunks/[name]-[hash]",
+  entryPoints: ["ui/main.tsx"], define: { MOBILE: "false" }, outdir: "package/ui", chunkNames: "chunks/[name]-[hash]",
   platform: "browser", target: "chrome140", format: "esm", bundle: true, splitting: true, minify: true,
   jsx: "automatic", jsxImportSource: "preact", legalComments: "none", logLevel: "warning",
 });

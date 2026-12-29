@@ -46,7 +46,7 @@ export interface PushPlan {
 }
 
 export type OpKind = "commit" | "push" | "pull" | "fetch" | "switch" | "create";
-export type FailureCode = "auth" | "hostKey" | "network" | "rejected" | "diverged" | "locked" | "overwrite" | "identity" | "switched" | "cancelled";
+export type FailureCode = "auth" | "hostKey" | "network" | "rejected" | "diverged" | "locked" | "overwrite" | "identity" | "switched" | "changed" | "cancelled";
 
 /** 一次较慢的操作。界面断开后仍会做完，结果留到用户看过。 */
 export interface Op {
@@ -159,7 +159,7 @@ export interface Requests {
 export type Method = keyof Requests;
 
 /** 界面按代码给出说法，detail 是 git 的原话。 */
-export type ErrorCode = FailureCode | "failed" | "noGit" | "gone" | "changed" | "busy" | "markers" | "outside" | "badBranch" | "confirm";
+export type ErrorCode = FailureCode | "failed" | "noGit" | "gone" | "busy" | "markers" | "outside" | "badBranch" | "confirm";
 export interface Failure {
   code: ErrorCode;
   detail: string;
