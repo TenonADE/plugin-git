@@ -307,11 +307,14 @@ export class Repo {
 
   /** version 是用户点提交时界面显示的状态，之后分支或暂存区变了就不提交。 */
   async commit(message: string, version: string, changed: () => void) {
-    await this.exclusive(async () => {
+    const check = async () => {
       const index = (await this.readIndex()).stdout;
       if (this.version(await this.status(), index) !== version) throw new GitError("changed");
-    });
+    };
+    await this.exclusive(check);
     this.start("commit", { message }, changed, async () => {
+      // 第一次核对期间排进来的暂存会先做完，要再核对一次。
+      await check();
       const { signal } = this.abort!;
       const { code, output } = await run("git", ["commit", "-F", "-"], { cwd: this.root, group: true, signal, input: message });
       if (signal.aborted) throw new GitError("cancelled", output);

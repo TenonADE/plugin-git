@@ -271,6 +271,22 @@ test("提交前暂存区、HEAD 或分支变了就不提交", async t => {
   assert.equal(sh(root, "show", "HEAD:a.txt"), "4");
 });
 
+test("点提交后紧接着暂存的文件不会一起提交", async t => {
+  const root = init(temp(t), { "a.txt": "1\n", "b.txt": "1\n" });
+  write(root, "a.txt", "2\n");
+  write(root, "b.txt", "2\n");
+  sh(root, "add", "a.txt");
+  const repo = await open(root);
+  const { version } = await repo.snapshot(".");
+  const before = sh(root, "rev-parse", "HEAD");
+  const op = await finish(repo, async changed => {
+    const committing = repo.commit("x", version, changed);
+    await repo.stage(["b.txt"]);
+    await committing;
+  });
+  assert.deepEqual([op.state, op.code, sh(root, "rev-parse", "HEAD")], ["failed", "changed", before]);
+});
+
 test("只推送确认过的提交和分支", async t => {
   const { repo: root, remote } = withRemote(temp(t));
   const next = (message: string) => sh(root, "commit", "-q", "--allow-empty", "-m", message);

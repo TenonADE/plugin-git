@@ -16,6 +16,8 @@ interface Saved {
   repo?: string;
   tab?: "changes" | "history";
   draft?: string;
+  /** 手机按仓库保存全部草稿，换仓库后关掉也不丢。 */
+  drafts?: Record<string, string>;
   open?: string[];
 }
 
@@ -24,7 +26,7 @@ function save(state: Saved) {
   const size = (value: Saved) => new TextEncoder().encode(JSON.stringify(value)).length;
   let kept: Saved = { ...state, open: state.open!.slice(-20) };
   if (size(kept) > 15_000) kept = { ...kept, open: [] };
-  if (size(kept) > 15_000) kept = { ...kept, draft: "" };
+  if (size(kept) > 15_000) kept = { ...kept, ...(MOBILE ? { drafts: {} } : { draft: "" }) };
   panel.update({ state: kept as never });
 }
 
@@ -103,7 +105,7 @@ function App({ saved }: { saved: Saved }) {
   const [notice, setNotice] = useState<Notice>();
   const [tab, setTab] = useState(saved.tab ?? "changes");
   const [commit, setCommit] = useState<string>();
-  const [drafts, setDrafts] = useState<Record<string, string>>(saved.repo && saved.draft ? { [saved.repo]: saved.draft } : {});
+  const [drafts, setDrafts] = useState<Record<string, string>>(saved.drafts ?? (saved.repo && saved.draft ? { [saved.repo]: saved.draft } : {}));
   const [open, setOpen] = useState<Record<string, ReadonlySet<string>>>(saved.repo ? { [saved.repo]: new Set(saved.open) } : {});
   const [pushing, setPushing] = useState<Snapshot>();
   const [reveal, setReveal] = useState<string>();
@@ -177,8 +179,8 @@ function App({ saved }: { saved: Saved }) {
   useEffect(() => panel.update({ badge: files ? String(files) : "" }), [files]);
   // 手机关页会立即销毁 WebView，输入和返回时同步交给 App 保存。
   useLayoutEffect(() => {
-    if (MOBILE && current) save({ repo, tab, draft, open: [...opened] });
-  }, [repo, tab, draft, opened]);
+    if (MOBILE && current) save({ repo, tab, drafts: Object.fromEntries(Object.entries(drafts).filter(([, text]) => text)), open: [...opened] });
+  }, [repo, tab, drafts, opened]);
   useEffect(() => {
     if (MOBILE || repo === undefined) return;
     const timer = setTimeout(() => save({ repo, tab, draft, open: [...opened] }), 400);
