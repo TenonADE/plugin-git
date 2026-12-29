@@ -27,7 +27,7 @@ function Detail({ repo, hash, onBack }: { repo: string; hash: string; onBack(): 
     request("commitDetail", { repo, hash }).then(result => {
       if (!current) return;
       setDetail(result);
-      setOpen(new Set(result.files.files.length === 1 ? [result.files.files[0]!.path] : []));
+      setOpen(new Set(!MOBILE && result.files.files.length === 1 ? [result.files.files[0]!.path] : []));
     }, reason => { if (current) setError(failureOf(reason).detail || t.errors.gone!); });
     return () => { current = false; };
   }, [repo, hash]);

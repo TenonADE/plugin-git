@@ -20,6 +20,12 @@ export function request<M extends Method>(method: M, params: Requests[M][0]): Pr
   const id = ++nextId;
   const waiter = Promise.withResolvers<unknown>();
   waiting.set(id, waiter);
+  // 电脑收下了消息也可能没有回最后一帧。交给 App 换通道，不能在原通道重发写请求。
+  if (MOBILE) {
+    const timer = setTimeout(window.gitFailed, 60_000);
+    const clear = () => clearTimeout(timer);
+    waiter.promise.then(clear, clear);
+  }
   panel.send({ id, method, params: params as never }).catch(error => {
     waiting.delete(id);
     waiter.reject(error);

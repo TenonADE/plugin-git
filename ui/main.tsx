@@ -1,7 +1,7 @@
 import "./style.css";
 import { ArrowDown, ArrowUp, CloudUpload, RefreshCw, X } from "lucide-preact";
 import { render, type ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Commit, Failure, Op, PullRequest, RepoInfo, Snapshot } from "../src/messages.ts";
 import { Changes } from "./changes.tsx";
 import { failureOf, listen, reportVisibility, request } from "./client.ts";
@@ -88,6 +88,11 @@ function Sync({ snapshot, busy, run }: { snapshot: Snapshot; busy: boolean; run(
   );
 }
 
+// 仓库目录可能叫 constructor 或 __proto__，不能取到对象原型上的同名属性。
+function valueFor<T>(all: Record<string, T>, repo: string) {
+  return !MOBILE || Object.prototype.hasOwnProperty.call(all, repo) ? all[repo] : undefined;
+}
+
 function App({ saved }: { saved: Saved }) {
   const t = useT();
   const [repos, setRepos] = useState<{ list: RepoInfo[]; limited: boolean }>();
@@ -113,7 +118,7 @@ function App({ saved }: { saved: Saved }) {
     setRepo(id);
     setCommit(undefined);
     setNotice(undefined);
-    return request("select", { repo: id }).then(() => {}, fail);
+    return request("select", { repo: id }).then(() => {}, MOBILE ? window.gitFailed : fail);
   };
 
   // 只登记一次，用到的最新状态都经函数式更新拿到。
@@ -130,12 +135,12 @@ function App({ saved }: { saved: Saved }) {
           setRepo(next.repo);
           setSnapshot(next);
           setBroken(undefined);
-          setOpen(all => ({ ...all, [next.repo]: followOpen(all[next.repo] ?? new Set(), next.groups) }));
+          setOpen(all => ({ ...all, [next.repo]: followOpen(valueFor(all, next.repo) ?? new Set(), next.groups) }));
           const { op, operation } = next;
           if (op?.kind === "commit" && op.state === "done" && op.id !== committed.current) {
             committed.current = op.id;
             setDrafts(all => all[next.repo] === op.message ? { ...all, [next.repo]: "" } : all);
-          } else if (operation?.message) setDrafts(all => all[next.repo] === undefined ? { ...all, [next.repo]: operation.message! } : all);
+          } else if (operation?.message) setDrafts(all => valueFor(all, next.repo) === undefined ? { ...all, [next.repo]: operation.message! } : all);
           break;
         }
         case "broken":
@@ -158,7 +163,7 @@ function App({ saved }: { saved: Saved }) {
         if (!found.group) return setNotice({ title: t.notChanged(found.path), commit: found.commit });
         const key = fileKey(found.group, found.path);
         setTab("changes");
-        setOpen(all => ({ ...all, [found.repo]: new Set([...all[found.repo] ?? [], key]) }));
+        setOpen(all => ({ ...all, [found.repo]: MOBILE ? new Set([key]) : new Set([...all[found.repo] ?? [], key]) }));
         setReveal(found.path);
       }).catch(fail);
     });
@@ -167,11 +172,15 @@ function App({ saved }: { saved: Saved }) {
 
   const current = snapshot?.repo === repo ? snapshot : undefined;
   const files = current && Object.values(current.groups).reduce((sum, group) => sum + group.total, 0);
-  const draft = drafts[repo!] ?? "";
-  const opened = open[repo!] ?? new Set<string>();
+  const draft = valueFor(drafts, repo!) ?? "";
+  const opened = valueFor(open, repo!) ?? new Set<string>();
   useEffect(() => panel.update({ badge: files ? String(files) : "" }), [files]);
+  // 手机关页会立即销毁 WebView，输入和返回时同步交给 App 保存。
+  useLayoutEffect(() => {
+    if (MOBILE && current) save({ repo, tab, draft, open: [...opened] });
+  }, [repo, tab, draft, opened]);
   useEffect(() => {
-    if (repo === undefined) return;
+    if (MOBILE || repo === undefined) return;
     const timer = setTimeout(() => save({ repo, tab, draft, open: [...opened] }), 400);
     return () => clearTimeout(timer);
   }, [repo, tab, draft, opened]);
@@ -183,7 +192,9 @@ function App({ saved }: { saved: Saved }) {
     setReveal(undefined);
   }, [reveal, current, tab]);
 
-  if (!repos) return notice ? <Note title={notice.title} detail={notice.failure?.detail} /> : <Note title={t.loading} />;
+  if (!repos) return notice ? <Note title={notice.title} detail={notice.failure?.detail}>
+    {MOBILE && <Button onClick={() => { setNotice(undefined); request("start", { repo }).catch(fail); }}>{t.retry}</Button>}
+  </Note> : <Note title={t.loading} />;
   if (!repos.list.length) return <Note title={t.noRepo} detail={t.noRepoHint}><Button onClick={() => void request("refresh", {}).catch(fail)}><RefreshCw />{t.retry}</Button></Note>;
 
   const op = current?.op;

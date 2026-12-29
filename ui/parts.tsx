@@ -30,7 +30,11 @@ export function Dialog({ title, confirm, danger, onConfirm, onClose, children }:
 }) {
   const t = useT();
   const element = useRef<HTMLDialogElement>(null);
-  useEffect(() => element.current!.showModal(), []);
+  useEffect(() => {
+    element.current!.showModal();
+    // 大字号下取消按钮可能在屏幕外，先让人看到标题和会丢失的内容。
+    if (MOBILE) element.current!.scrollTop = 0;
+  }, []);
   return (
     <dialog ref={element} aria-label={title} onClose={onClose}>
       <h2>{title}</h2>

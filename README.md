@@ -1,6 +1,6 @@
 # plugin-git
 
-Tenon 官方 Git 插件，在右侧边栏查看和提交当前对话的代码改动。打开面板时才启动，不给 Agent 注入工具或说明，也不自动执行改动仓库的操作。
+Tenon 官方 Git 插件，在桌面右侧边栏或手机对话里查看和提交当前对话的代码改动。打开面板时才启动，不给 Agent 注入工具或说明，也不自动执行改动仓库的操作。
 
 ## 功能
 
@@ -14,11 +14,19 @@ Tenon 官方 Git 插件，在右侧边栏查看和提交当前对话的代码改
 
 点开对话里的文件改动时，由这个面板打开。远端电脑上的对话用法相同，git 在那台电脑上运行。
 
+## 手机
+
+对话顶栏点“更多 → Git”。也可以展开改动汇总里的文件，点“在 Git 中查看”定位当前改动。手机先显示列表，点文件后单独显示 diff，返回时保留列表位置。提交说明由 App 保存。断线重连只读快照，提交和推送的结果跟随仓库，未完成的操作不会重发。合并请求和检查链接交给 App 校验并用系统浏览器打开。
+
+手机端与桌面共用 Preact 组件、请求和确认逻辑。手机用 highlight.js 内联常用语言，其他文件显示纯文本。桌面仍按需加载 Shiki。
+
 ## 需要登录时
 
 面板不能输入密码，也不会停下来等待。推送或拉取提示需要登录时，在那台电脑的终端里运行一次 `git fetch` 完成登录。带密码的 SSH 密钥要存进系统钥匙串，插件用不到只在终端里加载的 ssh-agent。
 
 ## 开发
+
+改动面板后，和 `mobile/` 并排检出时运行 `node build-mobile.mjs`，将生成的 `mobile/assets/git.html` 提交到手机仓。用 `node build-mobile.mjs --check` 核对是否同步。手机页面只运行哈希匹配的内联脚本，不能联网。
 
 用 Node 24 和 pnpm，按 `protocol/`、`daemon/`、`desktop/`、`plugins/git/` 并排检出，先构建前三个仓库。
 
@@ -38,4 +46,5 @@ tenon plugin install ./package
 | `src/scan.ts` | 查找对话目录下的仓库 |
 | `src/panel.ts` | 一个打开的面板：定时检查、处理网页的请求 |
 | `src/messages.ts` | 网页和进程之间的消息 |
-| `ui/` | 面板网页，Preact 加 shiki，打包到 `package/ui/` |
+| `ui/` | 面板组件，桌面网页打包到 `package/ui/` |
+| `ui/mobile.ts`、`ui/mobile.css`、`ui/mobile-diff.tsx`、`ui/mobile-highlight.ts` | 手机通道、样式、独立 diff 和高亮 |

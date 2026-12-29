@@ -67,7 +67,7 @@ function start(t: TestContext) {
   };
 }
 
-test("自动刷新、长内容分段、关闭面板后推送仍做完", { timeout: 15_000 }, async t => {
+test("自动刷新、长内容分段、提交和推送断开后仍能取回结果", { timeout: 15_000 }, async t => {
   const base = temp(t);
   const { repo } = withRemote(base);
   init(join(repo, "nested"), {});
@@ -100,9 +100,16 @@ test("自动刷新、长内容分段、关闭面板后推送仍做完", { timeou
 
   await host.page("stage", { repo: ".", paths: ["a.txt"] });
   const { version } = await host.snapshot(({ groups }) => groups.staged.total === 1);
+  write(repo, ".git/hooks/pre-commit", "#!/bin/sh\nsleep 1\n");
+  chmodSync(join(repo, ".git/hooks/pre-commit"), 0o755);
   await host.page("commit", { repo: ".", message: "small", version });
+  await host.snapshot(({ op }) => op?.kind === "commit" && op.state === "running");
+  host.send({ method: "panel.close", params: { streamId: "s", reason: "detached" } });
+  await host.call("panel.open", { streamId: "s", viewId: "git", context });
+  await host.page("start", { repo: "." });
   const committed = await host.snapshot(({ op }) => op?.state === "done");
   assert.equal(committed.ahead, 1);
+  assert.equal(committed.op?.message, "small");
   const located = await host.page("locate", { path: "a.txt" });
   assert.deepEqual([located.group, located.commit?.subject], [undefined, "small"]);
 
