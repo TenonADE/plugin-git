@@ -136,13 +136,6 @@ main { display: flex; flex-direction: column; height: 100%; }
 .commit-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .commit > .muted { margin-top: 6px; }
 
-.commits button { display: block; width: 100%; padding: 7px 12px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--tn-border-subtle); }
-.commits button:hover { background: var(--tn-surface-hover); }
-.subject { display: block; overflow-wrap: anywhere; color: var(--tn-text-primary); }
-.refs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }
-.meta { display: flex; gap: 8px; font-size: 11px; color: var(--tn-text-tertiary); }
-.meta .author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meta time { flex: none; }
 .back { padding: 6px 8px 0; }
 .commit-head { padding: 6px 12px 10px; user-select: text; }
 .commit-head h2 { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; color: var(--tn-text-primary); }

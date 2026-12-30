@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { GitError } from "./git.ts";
+import { History } from "./history.ts";
 import type { Group, Located, Method, Requests, Snapshot, ToPage, ToPlugin } from "./messages.ts";
 import { readPullRequest } from "./pull-request.ts";
 import { inside, type Repo } from "./repo.ts";
@@ -22,6 +23,7 @@ export class Panel {
   /** 某个仓库的操作开始或结束，通知所有面板。 */
   private readonly changed: (repo: Repo) => void;
   private found: Found[] = [];
+  private readonly history = new History();
   private current?: string;
   private visible = true;
   private closed = false;
@@ -73,7 +75,7 @@ export class Panel {
     const text = JSON.stringify([repos.map(({ info }) => info), limited]);
     if (text === this.sentRepos) return;
     this.sentRepos = text;
-    await this.post({ type: "repos", repos: repos.map(({ info }) => info), limited });
+    await this.post({ type: "repos", repos: repos.map(({ info }) => info), limited, graph: true });
   }
 
   /** 同时只读一次，期间又有变化就再读一次。 */
@@ -224,6 +226,7 @@ export class Panel {
       return null;
     },
     log: ({ repo, skip }) => this.repo(repo).log(skip),
+    graph: ({ repo, filters, cursor }) => this.history.read(this.repo(repo), filters, cursor),
     commitDetail: ({ repo, hash }) => this.repo(repo).commitDetail(hash),
     branches: ({ repo }) => this.repo(repo).branches(),
     locate: ({ path }) => this.locate(path),

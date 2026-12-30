@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, readFile, readlink, realpath, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { git, GitError, reason, run } from "./git.ts";
+import { git, GitError, reason, redact, run } from "./git.ts";
+import { relations, validHash } from "./history.ts";
 import type { Branches, Commit, CommitDetail, Diff, FileEntry, FileList, Group, Op, OpKind, Operation, PushPlan, Snapshot } from "./messages.ts";
 import { parseNameStatus, parseNumstat, parseStatus, stampFiles, type Status } from "./status.ts";
 
@@ -42,12 +43,13 @@ async function readOperation(gitDir: string): Promise<Operation | null> {
   return null;
 }
 
-const COMMIT_FORMAT = "--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%s%x1f%P%x1f%b";
+const COMMIT_FORMAT = "--format=%H%x1f%h%x1f%an%x1f%cI%x1f%D%x1f%P%x1f%ae%x1f%s%x1f%b";
 
 function parseCommit(record: string) {
-  const [hash, short, author, date, refs, subject, parents, body] = record.split("\x1f");
-  const commit: Commit = { hash: hash!, short: short!, author: author!, date: date!, refs: refs ? refs.split(", ") : [], subject: subject! };
-  return { commit, parents: parents ? parents.split(" ") : [], body: body!.trim() };
+  const [hash, short, author, date, refs, parentList, email, subject, ...body] = redact(record).split("\x1f");
+  const parents = parentList ? parentList.split(" ") : [];
+  const commit: Commit = { hash: hash!, short, author: author!, date: date!, refs: refs ? refs.split(", ") : [], subject: subject!, parents };
+  return { commit, parents, email, body: body.join("\x1f").trim() };
 }
 
 /** 一个仓库的工作目录。面板之间共用同一个实例，写操作依次执行。 */
@@ -151,7 +153,7 @@ export class Repo {
   }
 
   private async show(hash: string) {
-    if (!/^[0-9a-f]{40,64}$/.test(hash)) throw new GitError("gone");
+    if (!validHash(hash)) throw new GitError("gone");
     return parseCommit((await this.git(["show", "-s", "--no-show-signature", COMMIT_FORMAT, hash])).stdout);
   }
 
@@ -164,20 +166,29 @@ export class Repo {
   }
 
   async commitDetail(hash: string): Promise<CommitDetail> {
-    const { commit, parents, body } = await this.show(hash);
+    const { commit, parents, email, body } = await this.show(hash);
     const range = [await this.parentOf(hash), hash, ...this.scope];
-    const [names, counts] = await Promise.all([
+    const [names, counts, related] = await Promise.all([
       this.git(["diff", "--name-status", "-z", ...DIFF, ...range]), this.git(["diff", "--numstat", "-z", ...DIFF, ...range]),
+      relations(this.root, hash),
     ]);
     const files = parseNameStatus(names.stdout);
     const numbers = parseNumstat(counts.stdout);
     for (const file of files) Object.assign(file, numbers.get(file.path));
-    return { ...commit, body, merge: parents.length > 1, files: cap(files) };
+    let additions = 0, deletions = 0;
+    for (const count of numbers.values()) {
+      additions += count.additions;
+      deletions += count.deletions;
+    }
+    return { ...commit, ...related, email, body, merge: parents.length > 1, additions, deletions, files: cap(files) };
   }
 
   async commitDiff(hash: string, path: string, from?: string): Promise<Diff> {
-    if (!/^[0-9a-f]{40,64}$/.test(hash)) throw new GitError("gone");
-    return { ...await this.patch(["diff", ...DIFF, await this.parentOf(hash), hash, "--", ...from ? [from] : [], path]), stamp: "" };
+    if (!validHash(hash)) throw new GitError("gone");
+    const parent = await this.parentOf(hash);
+    const names = await this.git(["diff", "--name-status", "-z", ...DIFF, parent, hash, ...this.scope]);
+    if (!parseNameStatus(names.stdout).some(file => file.path === path && file.from === from)) throw new GitError("gone");
+    return { ...await this.patch(["diff", ...DIFF, parent, hash, "--", ...from ? [from] : [], path]), stamp: "" };
   }
 
   private async patch(args: string[]): Promise<Omit<Diff, "stamp">> {

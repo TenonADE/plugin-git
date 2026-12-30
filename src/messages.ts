@@ -94,14 +94,37 @@ export interface Snapshot {
 
 export interface Commit {
   hash: string;
-  short: string;
+  /** 旧版 log 响应仍提供。 */
+  short?: string;
   author: string;
   date: string;
   refs: string[];
   subject: string;
+  parents?: string[];
+}
+
+export interface HistoryFilters {
+  query?: string;
+  branch?: string;
+  author?: string;
+  since?: number;
+  until?: number;
+  path?: string;
+}
+
+export interface GraphPage {
+  commits: Commit[];
+  more: boolean;
+  cursor: string;
+  branches?: string[];
 }
 
 export interface CommitDetail extends Commit {
+  email?: string;
+  children?: string[];
+  branches?: string[];
+  additions?: number;
+  deletions?: number;
   body: string;
   merge: boolean;
   files: FileList;
@@ -152,6 +175,7 @@ export interface Requests {
   cancel: [{ repo: string; op: number }, null];
   dismiss: [{ repo: string; op: number }, null];
   log: [{ repo: string; skip: number }, { commits: Commit[]; more: boolean }];
+  graph: [{ repo: string; filters: HistoryFilters; cursor?: string }, GraphPage];
   commitDetail: [{ repo: string; hash: string }, CommitDetail];
   branches: [{ repo: string }, Branches];
   locate: [{ path: string }, Located];
@@ -169,7 +193,7 @@ export type ToPlugin = { [M in Method]: { id: number; method: M; params: Request
 export type ToPage =
   | { type: "reply"; id: number; result: unknown }
   | { type: "reply"; id: number; error: Failure }
-  | { type: "repos"; repos: RepoInfo[]; limited: boolean }
+  | { type: "repos"; repos: RepoInfo[]; limited: boolean; graph?: boolean }
   | { type: "snapshot"; snapshot: Snapshot }
   | { type: "broken"; repo: string; error: Failure }
   | { type: "pullRequest"; repo: string; branch: string | null; pullRequest: PullRequest | null };

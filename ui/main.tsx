@@ -97,7 +97,8 @@ function valueFor<T>(all: Record<string, T>, repo: string) {
 
 function App({ saved }: { saved: Saved }) {
   const t = useT();
-  const [repos, setRepos] = useState<{ list: RepoInfo[]; limited: boolean }>();
+  const [repos, setRepos] = useState<{ list: RepoInfo[]; limited: boolean; graph?: boolean }>();
+  const [revision, setRevision] = useState(0);
   const [repo, setRepo] = useState(saved.repo);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [broken, setBroken] = useState<{ repo: string; error: Failure }>();
@@ -130,7 +131,7 @@ function App({ saved }: { saved: Saved }) {
     listen(message => {
       switch (message.type) {
         case "repos":
-          setRepos({ list: message.repos, limited: message.limited });
+          setRepos({ list: message.repos, limited: message.limited, graph: message.graph });
           break;
         case "snapshot": {
           const next = message.snapshot;
@@ -205,6 +206,7 @@ function App({ saved }: { saved: Saved }) {
   const push = (from: Snapshot, confirmed: boolean) => void request("push", { repo: from.repo, plan: from.push!, confirmed }).catch(fail);
   const refresh = () => {
     setNotice(undefined);
+    if (tab === "history") setRevision(value => value + 1);
     if (current?.hasRemote && !busy) request("fetch", { repo: current.repo }).catch(fail);
     request("refresh", {}).catch(fail);
   };
@@ -265,7 +267,7 @@ function App({ saved }: { saved: Saved }) {
                 commit={message => { setNotice(undefined); request("commit", { repo: current.repo, message, version: current.version }).catch(fail); }}
               />
             </div>
-            {tab === "history" && <div class="view"><HistoryView key={current.repo} snapshot={current} commit={commit} onCommit={setCommit} /></div>}
+            {tab === "history" && <div class="view"><HistoryView key={current.repo} snapshot={current} graph={!!repos.graph} revision={revision} commit={commit} onCommit={setCommit} /></div>}
           </>
         )}
       {pushing && (
