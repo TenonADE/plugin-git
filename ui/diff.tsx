@@ -96,8 +96,8 @@ export function Count({ additions, deletions }: { additions?: number; deletions?
 }
 
 /** 一个文件：点开后在下面显示 diff。 */
-export function FileRow({ file, open, source, onToggle, onShown, children }: {
-  file: FileEntry; open: boolean; source: Source; onToggle(): void; onShown?(stamp: string | undefined): void; children?: ComponentChildren;
+export function FileRow({ file, open, source, depth, onToggle, onShown, children }: {
+  file: FileEntry; open: boolean; source: Source; depth?: number; onToggle(): void; onShown?(stamp: string | undefined): void; children?: ComponentChildren;
 }) {
   const t = useT();
   const path = file.path.replace(/\/$/, "");
@@ -114,10 +114,11 @@ export function FileRow({ file, open, source, onToggle, onShown, children }: {
   return (
     <li class="file" data-path={file.path}>
       <div class={"file-row" + (open ? " open" : "")}>
-        <button type="button" class="file-name" aria-expanded={open} title={from ? `${from} → ${path}` : path} onClick={onToggle}>
+        <button type="button" class={"file-name" + (depth === undefined ? "" : " tree-file")} style={{ "--level": depth }}
+          aria-expanded={open} title={from ? `${from} → ${path}` : path} onClick={onToggle}>
           <span class={"dot " + file.status} aria-hidden="true" />
           <span class="name">{path.slice(at)}</span>
-          {at > 0 && <span class="folder"><bdi>{path.slice(0, at - 1)}</bdi></span>}
+          {depth === undefined && at > 0 && <span class="folder"><bdi>{path.slice(0, at - 1)}</bdi></span>}
           {status && <span class="tag">{status}</span>}
           <Count {...file} />
         </button>

@@ -1,4 +1,9 @@
 html {
+  --graph-height: 44px;
+  --log-search-height: 40px;
+  --log-meta: var(--tn-type-meta);
+  --log-copy: 48px;
+  --log-hash: clamp(10px, 2.7vw, var(--tn-type-meta));
   -webkit-text-size-adjust: 100%;
   --tn-border-default: var(--tn-border-subtle);
   --tn-surface-sunken: var(--tn-surface-field);
@@ -24,13 +29,13 @@ button, .button, .button.icon, .picker, .file-name, .sync .button, .group .butto
 svg, .picker svg:last-child { width: var(--tn-size-icon); height: var(--tn-size-icon); }
 .button.icon svg { width: var(--tn-size-icon-toolbar); height: var(--tn-size-icon-toolbar); }
 .button, .picker, .tabs button, .group h2, .pull-request, .banner, .diff-note { font-size: var(--tn-type-ui); }
-.muted, .folder, .meta, .popover h3, .group .hint, .commit-head pre { font-size: var(--tn-type-meta); }
+.muted, .folder, .popover h3, .group .hint, .commit-head pre { font-size: var(--tn-type-meta); }
 .tag, .total, .count, .line .number { font-size: var(--tn-type-micro); line-height: var(--tn-type-micro-line); }
 .banner pre, .dialog-body .path { font-size: var(--tn-type-code); }
 dialog h2, .commit-head h2 { font-size: var(--tn-type-title); }
 dialog, .popover { box-shadow: var(--tn-shadow-2); }
 dialog::backdrop { background: var(--tn-surface-overlay); }
-.dialog-actions, .commit-actions, .meta, .bar, .sync, .tabs, .group, .pull-request li { flex-wrap: wrap; }
+.dialog-actions, .commit-actions, .bar, .sync, .tabs, .group, .pull-request li { flex-wrap: wrap; }
 .commit-actions .button { margin-left: auto; }
 .popover input, .commit textarea { min-height: max(44px, 2em); font-size: max(1rem, var(--tn-type-ui)); }
 /* 系统字号或屏幕方向改变时，按当前行数调整提交框。 */
@@ -86,14 +91,20 @@ main { overflow-y: auto; }
 .file-name .tag { flex-shrink: 1; min-width: 0; }
 .file-name .count { flex-shrink: 1; min-width: 0; flex-wrap: wrap; gap: 0 var(--tn-space-4); }
 .file-name .count > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.commits button { padding-block: var(--tn-space-4); }
-.commits .subject { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.commits .refs { flex-wrap: nowrap; overflow: hidden; }
-.commits .meta { flex-wrap: nowrap; }
-.meta time { max-width: 100%; }
-.commits .meta code { flex: none; }
-.commits .meta time { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { display: none; }
+.history-list .log-tools { font-size: var(--tn-type-meta); }
+.history-list .log-search input { font-size: max(1rem, var(--tn-type-ui)); }
+.history-list .log-picks { flex-wrap: wrap; }
+.history-list .log-picks .popover { top: min(56px, 15vh); max-height: 72vh; margin: auto; }
+.history-list .log-pick { min-width: 0; max-width: 40%; }
+.history-list .log-pick > span { overflow: hidden; text-overflow: ellipsis; }
+.history-list .commits button { font-size: var(--tn-type-meta); }
+.history-list .ref { font-size: var(--tn-type-micro); }
+article .commit-head { margin-top: 10px; }
+article .commit-stats { gap: 5px; }
+article .folder-row { min-height: 44px; }
+article .commit-link { min-width: 0; }
+article .tree-file .name { flex-shrink: 1; max-width: none; }
 
 dialog.mobile-diff {
   inset: 0;
