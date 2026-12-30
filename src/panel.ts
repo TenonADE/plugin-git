@@ -1,4 +1,5 @@
 import { realpath } from "node:fs/promises";
+import type { PluginContext } from "@tenonade/protocol";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { GitError } from "./git.ts";
 import { History } from "./history.ts";
@@ -6,6 +7,8 @@ import type { Group, Located, Method, Requests, Snapshot, ToPage, ToPlugin } fro
 import { readPullRequest } from "./pull-request.ts";
 import { inside, type Repo } from "./repo.ts";
 import { scan, type Found } from "./scan.ts";
+import { openWorktree, worktrees } from "./worktrees.ts";
+import { relatedSessions } from "./worktree-sessions.ts";
 
 /** 检查改动的间隔。仓库大、检查慢时按耗时拉长，最多占一成时间。 */
 const POLL = 2000;
@@ -19,6 +22,7 @@ type Handlers = { [M in Method]: (params: Requests[M][0]) => Promise<Requests[M]
 /** 一个打开的面板。只跟踪正在看的仓库，网页隐藏时暂停。 */
 export class Panel {
   private readonly cwd: string;
+  private readonly context: PluginContext;
   private readonly post: (message: ToPage) => Promise<void>;
   /** 某个仓库的操作开始或结束，通知所有面板。 */
   private readonly changed: (repo: Repo) => void;
@@ -35,8 +39,9 @@ export class Panel {
   private scanned = 0;
   private pull = { key: "", at: 0, pending: false };
 
-  constructor(cwd: string, post: (message: ToPage) => Promise<void>, changed: (repo: Repo) => void) {
+  constructor(cwd: string, post: (message: ToPage) => Promise<void>, changed: (repo: Repo) => void, context: PluginContext = {}) {
     this.cwd = cwd;
+    this.context = context;
     this.post = post;
     this.changed = changed;
   }
@@ -75,7 +80,7 @@ export class Panel {
     const text = JSON.stringify([repos.map(({ info }) => info), limited]);
     if (text === this.sentRepos) return;
     this.sentRepos = text;
-    await this.post({ type: "repos", repos: repos.map(({ info }) => info), limited, graph: true });
+    await this.post({ type: "repos", repos: repos.map(({ info }) => info), limited, graph: true, worktrees: true });
   }
 
   /** 同时只读一次，期间又有变化就再读一次。 */
@@ -227,6 +232,15 @@ export class Panel {
     },
     log: ({ repo, skip }) => this.repo(repo).log(skip),
     graph: ({ repo, filters, cursor }) => this.history.read(this.repo(repo), filters, cursor),
+    worktrees: ({ repo }) => {
+      const source = this.repo(repo);
+      return worktrees(source, paths => relatedSessions(this.context, repo, source, paths));
+    },
+    worktreeChanges: async ({ repo, tree }) => (await openWorktree(this.repo(repo), tree)).changes(),
+    worktreeDiff: async ({ repo, tree, group, path }) => {
+      if (!GROUPS.includes(group)) throw new GitError("gone");
+      return (await openWorktree(this.repo(repo), tree)).diff(group, path);
+    },
     commitDetail: ({ repo, hash }) => this.repo(repo).commitDetail(hash),
     branches: ({ repo }) => this.repo(repo).branches(),
     locate: ({ path }) => this.locate(path),

@@ -362,7 +362,9 @@ test("多仓库切换、冲突、变基、游离、空仓库，英文深色窄�
     await expect(ui.getByRole("textbox", { name: "提交说明" })).toHaveCount(0);
     await shot(page, "rebase");
 
-    // 别处点开的改动交给这个面板：自动切换仓库并展开；已经提交的指到最近的提交。
+    // 从只读工作树页接收外部链接，已经提交的文件仍能指到最近的提交。
+    await ui.getByRole("tab", { name: "工作树" }).click();
+    await expect(ui.getByRole("list", { name: "工作树" })).toBeVisible();
     await sidebar(page).getByRole("button", { name: "打开面板" }).click();
     await page.getByRole("menuitem", { name: "Links" }).click();
     await sidebar(page).getByRole("button", { name: "daemon/a.txt" }).click();

@@ -59,7 +59,7 @@ async function install({ environment: env, target, state }: Init) {
       if (target && !(state && typeof state === "object" && "tab" in state)) listener(target);
     },
     update({ state }) { if (state) post({ type: "update", change: { state } }); },
-    open(link) { if (link.type === "url") post({ type: "open", link }); },
+    open(link) { if (link.type === "url" || link.type === "session") post({ type: "open", link }); },
   };
   await import("./main.tsx");
 }

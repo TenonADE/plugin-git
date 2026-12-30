@@ -128,3 +128,12 @@ export async function git(cwd: string, args: string[], options: Omit<Options, "c
   if (result.code !== 0 && !result.truncated) throw new GitError(reason(result.stderr) ?? "failed", result.stderr);
   return result;
 }
+
+// 查看工作树时不执行监视程序或钩子，不按需拉取缺失的对象。
+export const localConfig = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false"];
+export const localEnvironment = { GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1",
+  GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_COMMON_DIR: undefined, GIT_INDEX_FILE: undefined };
+
+export function localGit(cwd: string, args: string[], options?: Pick<Options, "limit" | "timeout">) {
+  return git(cwd, [...localConfig, ...args], { ...options, env: localEnvironment });
+}

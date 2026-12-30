@@ -1,11 +1,12 @@
 import "./style.css";
-import { ArrowDown, ArrowUp, CloudUpload, RefreshCw, X } from "lucide-preact";
+import { ArrowDown, ArrowUp, CloudUpload, Eye, RefreshCw, X } from "lucide-preact";
 import { render, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Commit, Failure, Op, PullRequest, RepoInfo, Snapshot } from "../src/messages.ts";
 import { Changes } from "./changes.tsx";
 import { failureOf, listen, reportVisibility, request } from "./client.ts";
 import { BranchPicker, PullRequestCard, RepoPicker } from "./header.tsx";
+import { Worktrees } from "./worktrees.tsx";
 import { HistoryView } from "./history.tsx";
 import { fileKey, followOpen } from "./parse.ts";
 import { Button, Dialog, Locale, Note, Spinner, useT } from "./parts.tsx";
@@ -14,7 +15,7 @@ const panel = window.tenonPanel;
 
 interface Saved {
   repo?: string;
-  tab?: "changes" | "history";
+  tab?: "changes" | "history" | "worktrees";
   draft?: string;
   /** 手机按仓库保存全部草稿，换仓库后关掉也不丢。 */
   drafts?: Record<string, string>;
@@ -97,7 +98,7 @@ function valueFor<T>(all: Record<string, T>, repo: string) {
 
 function App({ saved }: { saved: Saved }) {
   const t = useT();
-  const [repos, setRepos] = useState<{ list: RepoInfo[]; limited: boolean; graph?: boolean }>();
+  const [repos, setRepos] = useState<{ list: RepoInfo[]; limited: boolean; graph?: boolean; worktrees?: boolean }>();
   const [revision, setRevision] = useState(0);
   const [repo, setRepo] = useState(saved.repo);
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -131,7 +132,8 @@ function App({ saved }: { saved: Saved }) {
     listen(message => {
       switch (message.type) {
         case "repos":
-          setRepos({ list: message.repos, limited: message.limited, graph: message.graph });
+          setRepos({ list: message.repos, limited: message.limited, graph: message.graph, worktrees: message.worktrees });
+          if (!message.worktrees) setTab(old => old === "worktrees" ? "changes" : old);
           break;
         case "snapshot": {
           const next = message.snapshot;
@@ -160,6 +162,8 @@ function App({ saved }: { saved: Saved }) {
     // 由链接打开时目标已经在等，登记后马上回调。
     panel.onOpen(target => {
       if (target.type !== "diff") return;
+      // 工作树页没有写操作横幅。外部文件定位的结果和失败提示都回到改动页显示。
+      setTab(old => old === "worktrees" ? "changes" : old);
       setNotice(undefined);
       void ready.then(() => request("locate", { path: target.path })).then(async found => {
         await latest.current.select(found.repo);
@@ -200,13 +204,16 @@ function App({ saved }: { saved: Saved }) {
   </Note> : <Note title={t.loading} />;
   if (!repos.list.length) return <Note title={t.noRepo} detail={t.noRepoHint}><Button onClick={() => void request("refresh", {}).catch(fail)}><RefreshCw />{t.retry}</Button></Note>;
 
+  const trees = tab === "worktrees";
+  const refreshTitle = trees ? t.refreshTrees : t.refresh;
   const op = current?.op;
   const busy = op?.state === "running";
   const operation = current?.operation;
   const push = (from: Snapshot, confirmed: boolean) => void request("push", { repo: from.repo, plan: from.push!, confirmed }).catch(fail);
   const refresh = () => {
     setNotice(undefined);
-    if (tab === "history") setRevision(value => value + 1);
+    if (tab === "history" || trees) setRevision(value => value + 1);
+    if (trees) return;
     if (current?.hasRemote && !busy) request("fetch", { repo: current.repo }).catch(fail);
     request("refresh", {}).catch(fail);
   };
@@ -218,29 +225,30 @@ function App({ saved }: { saved: Saved }) {
       <div class="top">
         <div class="pickers">
           {(repos.list.length > 1 || repos.list[0]!.id !== ".") && <RepoPicker repos={repos.list} limited={repos.limited} current={repo!} onSelect={id => void select(id)} />}
-          {current && (
+          {trees && <span class="tree-readonly"><Eye />{t.readOnly}</span>}
+          {current && !trees && (
             <BranchPicker snapshot={current} busy={busy}
               onSwitch={(branch, remote) => void request("switch", { repo: current.repo, branch, ...(remote && { remote }) }).catch(fail)}
               onCreate={branch => void request("create", { repo: current.repo, branch }).catch(fail)} />
           )}
-          <Button icon variant="ghost" class="refresh" title={t.refresh} aria-label={t.refresh} onClick={refresh}><RefreshCw /></Button>
+          <Button icon variant="ghost" class="refresh" title={refreshTitle} aria-label={refreshTitle} onClick={refresh}><RefreshCw /></Button>
         </div>
         <div class="bar">
           <div class="tabs" role="tablist">
-            {(["changes", "history"] as const).map(name => (
+            {(["changes", "history", ...(repos.worktrees ? ["worktrees" as const] : [])] as const).map(name => (
               <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => { setTab(name); if (name === "history") setCommit(undefined); }}>
                 {t[name]}{name === "changes" && !!files && <span class="total">{files}</span>}
               </button>
             ))}
           </div>
-          {current && <Sync snapshot={current} busy={busy} run={method => {
+          {current && !trees && <Sync snapshot={current} busy={busy} run={method => {
             if (method === "pull") return void request("pull", { repo: current.repo, branch: current.branch! }).catch(fail);
             if (current.push!.isDefault) setPushing(current);
             else push(current, false);
           }} />}
         </div>
       </div>
-      <div class="banners">
+      {!trees && <div class="banners">
         {op && <OpBanner key={op.id} op={op} repo={current!.repo} />}
         {notice && (
           <Banner tone={notice.failure ? "error" : "info"} title={notice.title} output={notice.failure?.detail} onClose={() => setNotice(undefined)}>
@@ -252,7 +260,7 @@ function App({ saved }: { saved: Saved }) {
         {current?.upstreamGone && <Banner tone="info" title={t.upstreamGone(current.upstream!)} />}
         {diverged && <Banner tone="waiting" title={t.diverged(current!.ahead, current!.behind)} />}
         {pullRequest && <PullRequestCard pullRequest={pullRequest} />}
-      </div>
+      </div>}
       {broken && broken.repo === repo ? <Note title={t.errors[broken.error.code] ?? t.repoFailed} detail={broken.error.detail} />
         : !current ? <p class="loading"><Spinner /></p>
         : (
@@ -267,6 +275,7 @@ function App({ saved }: { saved: Saved }) {
                 commit={message => { setNotice(undefined); request("commit", { repo: current.repo, message, version: current.version }).catch(fail); }}
               />
             </div>
+            {trees && <div class="view"><Worktrees key={current.repo} snapshot={current} revision={revision} /></div>}
             {tab === "history" && <div class="view"><HistoryView key={current.repo} snapshot={current} graph={!!repos.graph} revision={revision} commit={commit} onCommit={setCommit} /></div>}
           </>
         )}

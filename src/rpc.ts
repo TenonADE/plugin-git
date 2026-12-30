@@ -1,4 +1,5 @@
-import { checkPluginRpcResult, type PluginRpcId, type PluginRpcMessage, type PluginRpcRequest } from "@tenonade/protocol/plugin-rpc";
+import type { GetDelegationTree, GetSnapshot, DelegationTree, Snapshot } from "@tenonade/protocol";
+import { checkPluginRpcResult, type HostRequest, type PluginRpcId, type PluginRpcMessage, type PluginRpcRequest } from "@tenonade/protocol/plugin-rpc";
 import type { Frame, ToPage } from "./messages.ts";
 
 type PanelMessage = Extract<PluginRpcRequest, { method: "host.panelMessage" }>;
@@ -7,7 +8,7 @@ export function send(message: PluginRpcMessage) {
   process.stdout.write(JSON.stringify(message) + "\n");
 }
 
-const pending = new Map<PluginRpcId, PromiseWithResolvers<void> & { request: PanelMessage }>();
+const pending = new Map<PluginRpcId, PromiseWithResolvers<unknown> & { request: PanelMessage | HostRequest }>();
 let nextId = 0;
 
 export function receive(reply: Exclude<PluginRpcMessage, { method: string }>) {
@@ -17,18 +18,25 @@ export function receive(reply: Exclude<PluginRpcMessage, { method: string }>) {
   if ("error" in reply) return waiter.reject(new Error(reply.error.message));
   try {
     checkPluginRpcResult(waiter.request, reply.result);
-    waiter.resolve();
+    waiter.resolve(reply.result);
   } catch (error) {
     waiter.reject(error);
   }
 }
 
-function panelMessage(streamId: string, frame: Frame): Promise<void> {
-  const request: PanelMessage = { jsonrpc: "2.0", method: "host.panelMessage", id: ++nextId, params: { streamId, payload: { ...frame } } };
-  const waiter = Promise.withResolvers<void>();
-  pending.set(nextId, { request, ...waiter });
+function call(request: PanelMessage | HostRequest) {
+  const waiter = Promise.withResolvers<unknown>();
+  pending.set(request.id, { request, ...waiter });
   send(request);
   return waiter.promise;
+}
+
+export function readSession<C extends GetSnapshot | GetDelegationTree>(command: C) {
+  return call({ jsonrpc: "2.0", method: "host.request", id: ++nextId, params: { command } }) as Promise<C extends GetSnapshot ? Snapshot : DelegationTree>;
+}
+
+function panelMessage(streamId: string, frame: Frame) {
+  return call({ jsonrpc: "2.0", method: "host.panelMessage", id: ++nextId, params: { streamId, payload: { ...frame } } });
 }
 
 /** 一个字符转义后最多 6 字节，这样分段后一帧不会超过 1 MiB。 */

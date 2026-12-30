@@ -56,7 +56,7 @@ function Content({ data, path }: { data: DiffData; path: string }) {
   );
 }
 
-type Source = Requests["diff"][0];
+type Source = Requests["diff"][0] | Requests["worktreeDiff"][0];
 
 /** stamp 变化时重新读取，新内容到达前继续显示旧的，避免闪动和跳动。onShown 报告正在显示的是哪一版。 */
 export function Diff({ source, stamp, onShown }: { source: Source; stamp: string; onShown?(stamp: string | undefined): void }) {
@@ -65,7 +65,8 @@ export function Diff({ source, stamp, onShown }: { source: Source; stamp: string
   const [error, setError] = useState<string>();
   useEffect(() => {
     let current = true;
-    request("diff", source).then(
+    const diff = "tree" in source ? request("worktreeDiff", source) : request("diff", source);
+    diff.then(
       result => {
         if (!current) return;
         setError(undefined);
@@ -74,7 +75,7 @@ export function Diff({ source, stamp, onShown }: { source: Source; stamp: string
       reason => {
         // 文件刚被处理掉，下一次刷新会从列表里消失。
         const { code, detail } = failureOf(reason);
-        if (current && MOBILE) setError(detail || t.errors[code] || t.error);
+        if (current && (MOBILE || "tree" in source || "commit" in source)) setError(detail || t.errors[code] || t.error);
         else if (current && code !== "gone") setError(detail);
       });
     return () => { current = false; };

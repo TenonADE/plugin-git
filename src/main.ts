@@ -20,7 +20,7 @@ function changed(repo: Repo) {
 
 function open({ streamId, context }: Extract<PluginRpcRequest, { method: "panel.open" }>["params"]) {
   if (!context.cwd) throw new Error("This panel needs a project folder on this computer");
-  panels.set(streamId, new Panel(context.cwd, panelSender(streamId), changed));
+  panels.set(streamId, new Panel(context.cwd, panelSender(streamId), changed, context));
   return null;
 }
 
