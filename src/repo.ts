@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, readFile, readlink, realpath, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { git, GitError, reason, redact, run } from "./git.ts";
+import { git, GitError, localConfig, localEnvironment, localGit, reason, redact, run } from "./git.ts";
 import { relations, validHash } from "./history.ts";
 import type { Branches, Commit, CommitDetail, Diff, FileEntry, FileList, Group, Op, OpKind, Operation, PushPlan, Snapshot } from "./messages.ts";
 import { parseNameStatus, parseNumstat, parseStatus, stampFiles, type Status } from "./status.ts";
@@ -19,6 +19,8 @@ export function inside(root: string, path: string) {
 }
 
 const cap = (files: FileEntry[]): FileList => ({ files: files.slice(0, MAX_FILES), total: files.length });
+const fileLists = (groups: Status["groups"]) =>
+  ({ conflicts: cap(groups.conflicts), staged: cap(groups.staged), unstaged: cap(groups.unstaged), untracked: cap(groups.untracked) });
 const lines = (text: string) => text.split("\n").filter(Boolean);
 
 const readNumber = async (path: string) => Number(await readFile(path, "utf8").catch(() => "")) || undefined;
@@ -82,9 +84,11 @@ export class Repo {
     return (await run("git", ["config", "--get", name], { cwd: this.root })).stdout.trim();
   }
 
-  async status(): Promise<Status> {
-    const { stdout } = await this.git(["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", ...this.scope]);
+  async status(stamp = true): Promise<Status> {
+    const { stdout, truncated } = await localGit(this.root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", ...this.scope]);
+    if (truncated) throw new GitError("failed");
     const status = parseStatus(stdout);
+    if (!stamp) return status;
     const { conflicts, unstaged, untracked } = status.groups;
     await stampFiles(this.root, [conflicts, unstaged, untracked].flatMap(files => files.slice(0, MAX_FILES)));
     return status;
@@ -94,13 +98,20 @@ export class Repo {
     const key = JSON.stringify([groups.staged, groups.unstaged]);
     if (this.numstat?.key !== key) {
       const read = async (files: FileEntry[], args: string[]) =>
-        parseNumstat(files.length ? (await this.git(["diff", ...args, "--numstat", "-z", ...DIFF, ...this.scope])).stdout : "");
+        parseNumstat(files.length ? (await localGit(this.root, ["diff", ...args, "--numstat", "-z", ...DIFF, ...this.scope])).stdout : "");
       const [staged, unstaged] = await Promise.all([read(groups.staged, ["--cached"]), read(groups.unstaged, [])]);
       this.numstat = { key, counts: { staged, unstaged } };
     }
     for (const group of ["staged", "unstaged"] as const) {
       for (const file of groups[group]) Object.assign(file, this.numstat.counts[group].get(file.path));
     }
+  }
+
+  async changes(): Promise<Snapshot["groups"]> {
+    const { groups } = await this.status();
+    await this.count(groups);
+    for (const files of Object.values(groups)) for (const file of files) file.canDiscard = false;
+    return fileLists(groups);
   }
 
   private async pushPlan({ branch, head, upstream }: Status, remotes: string[]): Promise<PushPlan | null> {
@@ -137,7 +148,7 @@ export class Repo {
     const names = lines(remotes.stdout);
     return {
       repo: id, prefix: this.prefix, ...branch, version: this.version(status, index), operation,
-      groups: { conflicts: cap(groups.conflicts), staged: cap(groups.staged), unstaged: cap(groups.unstaged), untracked: cap(groups.untracked) },
+      groups: fileLists(groups),
       // 每个文件两段：以冒号开头的状态和路径。
       outsideStaged: index.split("\0").filter((path, at) => at % 2 === 1 && !path.startsWith(this.prefix)).length,
       hasRemote: names.length > 0, push: await this.pushPlan(status, names), op,
@@ -192,7 +203,7 @@ export class Repo {
   }
 
   private async patch(args: string[]): Promise<Omit<Diff, "stamp">> {
-    const { stdout, truncated } = await this.git(args, { limit: MAX_DIFF });
+    const { stdout, truncated } = await localGit(this.root, args, { limit: MAX_DIFF });
     return { patch: stdout, truncated };
   }
 
@@ -222,7 +233,8 @@ export class Repo {
       return { patch: `@@ -0,0 +1 @@\n+${await readlink(file)}\n\\ No newline at end of file\n`, truncated: false };
     }
     // 有差异时 --no-index 以 1 退出。
-    const result = await run("git", ["diff", "--no-index", ...DIFF, "--", "/dev/null", "./" + path], { cwd: this.root, limit: MAX_DIFF });
+    const result = await run("git", [...localConfig, "diff", "--no-index", ...DIFF, "--", "/dev/null", "./" + path],
+      { cwd: this.root, limit: MAX_DIFF, env: localEnvironment });
     if (!result.truncated && result.code !== 0 && result.code !== 1) throw new GitError("failed", result.stderr);
     return { patch: result.stdout, truncated: result.truncated };
   }

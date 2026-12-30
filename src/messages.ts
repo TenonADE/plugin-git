@@ -29,6 +29,24 @@ export interface FileEntry {
   canDiscard: boolean;
 }
 
+export interface WorktreeInfo {
+  /** 由 Git 返回的目录生成，页面不指定工作目录。 */
+  id: string;
+  path: string;
+  main: boolean;
+  current: boolean;
+  branch?: string;
+  head?: string;
+  locked: boolean;
+  prunable: boolean;
+  bare: boolean;
+  /** 读不到时省略，不能当成干净。 */
+  changes?: number;
+  saved?: boolean;
+  compared?: { branch: string; included: boolean };
+  sessions: { id: string; title?: string; active: boolean; current: boolean }[];
+}
+
 export interface FileList {
   files: FileEntry[];
   total: number;
@@ -175,6 +193,9 @@ export interface Requests {
   cancel: [{ repo: string; op: number }, null];
   dismiss: [{ repo: string; op: number }, null];
   log: [{ repo: string; skip: number }, { commits: Commit[]; more: boolean }];
+  worktrees: [{ repo: string }, WorktreeInfo[]];
+  worktreeChanges: [{ repo: string; tree: string }, Snapshot["groups"]];
+  worktreeDiff: [{ repo: string; tree: string; group: Group; path: string }, Diff];
   graph: [{ repo: string; filters: HistoryFilters; cursor?: string }, GraphPage];
   commitDetail: [{ repo: string; hash: string }, CommitDetail];
   branches: [{ repo: string }, Branches];
@@ -193,7 +214,7 @@ export type ToPlugin = { [M in Method]: { id: number; method: M; params: Request
 export type ToPage =
   | { type: "reply"; id: number; result: unknown }
   | { type: "reply"; id: number; error: Failure }
-  | { type: "repos"; repos: RepoInfo[]; limited: boolean; graph?: boolean }
+  | { type: "repos"; repos: RepoInfo[]; limited: boolean; graph?: boolean; worktrees?: boolean }
   | { type: "snapshot"; snapshot: Snapshot }
   | { type: "broken"; repo: string; error: Failure }
   | { type: "pullRequest"; repo: string; branch: string | null; pullRequest: PullRequest | null };

@@ -1,0 +1,32 @@
+.tree-readonly, .tree-list button, .tree-title, .tree-lock, .tree-status, .tree-status > span, .tree-chats button, .tree-chats p {
+  display: flex; gap: 6px; align-items: center; min-width: 0;
+}
+.tree-readonly { padding: 0 6px; font-size: var(--log-meta, 12px); color: var(--tn-text-secondary); white-space: nowrap; flex: none; }
+.tree-list > li, .tree-info, .tree-chats { border-bottom: 1px solid var(--tn-border-subtle); }
+.tree-list button, .tree-chats button {
+  background: none; width: 100%; padding: 12px; text-align: left; border: 0; color: var(--tn-text-body);
+}
+.tree-list button:hover, .tree-chats button:hover { background: var(--tn-surface-hover); }
+.tree-list button > svg, .tree-chats svg { color: var(--tn-text-tertiary); }
+.tree-summary { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tree-title { flex-wrap: wrap; }
+.tree-title strong { font-weight: 560; color: var(--tn-text-primary); overflow-wrap: anywhere; max-width: calc(100% - 30px); }
+.tree-title > svg { color: var(--tn-text-secondary); }
+.tree-current, .tree-count, .tree-active { color: var(--tn-accent-link); }
+.tree-current { background: color-mix(in srgb, currentColor 11%, transparent); }
+.tree-path, .tree-status, .tree-lock, .tree-active { font-size: var(--log-meta, 12px); }
+.tree-path { color: var(--tn-text-tertiary); }
+.tree-list .tree-path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.tree-status, .tree-lock { color: var(--tn-text-secondary); }
+.tree-status { flex-wrap: wrap; gap: 2px 12px; overflow-wrap: anywhere; }
+.tree-lock, .tree-status > span { gap: 3px; }
+.tree-status svg, .tree-lock svg { width: 13px; height: 13px; }
+.tree-info { display: grid; gap: 6px; padding: 12px; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+.tree-info code { font-size: var(--log-meta, 11px); color: var(--tn-text-secondary); user-select: all; -webkit-user-select: all; }
+.tree-chats { padding-block: 9px; }
+.tree-chats h2 { font-size: var(--log-meta, 12px); font-weight: 550; padding: 0 12px 5px; }
+.tree-chats p, .tree-chats button { padding: 4px 12px; }
+.tree-chats .name { flex: 1; }
+.tree-chats .tree-active { flex: none; }
+.tree-empty { text-align: center; padding: 32px 12px; }
+.tree-note { padding: 12px; color: var(--tn-text-tertiary); }

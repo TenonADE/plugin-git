@@ -7,7 +7,7 @@ import { test, type TestContext } from "node:test";
 import { decodePluginManifest } from "@tenonade/protocol/plugin-manifest";
 import { decodePluginRpc } from "@tenonade/protocol/plugin-rpc";
 import type { Diff, Frame, Method, Requests, Snapshot, ToPage } from "../src/messages.ts";
-import { gitEnv, init, temp, withRemote, write } from "./helpers.ts";
+import { gitEnv, init, sh, temp, withRemote, write } from "./helpers.ts";
 
 test("清单按需启动，不注入工具或说明", () => {
   const { activation, contributes } = decodePluginManifest(JSON.parse(readFileSync("tenon-plugin.json", "utf8")));
@@ -31,6 +31,18 @@ function start(t: TestContext) {
     largest = Math.max(largest, Buffer.byteLength(line));
     const message = decodePluginRpc(JSON.parse(line));
     if (!("method" in message)) return replies.get(message.id)?.(message);
+    if (message.method === "host.request") {
+      const { command } = message.params;
+      if (command.type === "GetDelegationTree") {
+        return void send({ id: message.id, result: { type: "DelegationTree", rootSessionId: command.sessionId,
+          rootRuntimeId: "rt", rootDeviceId: "local", delegations: [] } });
+      }
+      if (command.type === "GetSnapshot") {
+        const session = { type: "Session", id: command.sessionId, title: "查看改动", projectId: "p", runtimeId: "rt",
+          kind: "main", readOnly: false, canDelegate: true, config: {} };
+        return void send({ id: message.id, result: { type: "Snapshot", sessionId: command.sessionId, cursor: 1, entities: [session], items: [] } });
+      }
+    }
     if (message.method !== "host.panelMessage") return void notes.push(message);
     const { data, last } = message.params.payload as unknown as Frame;
     send({ id: message.id, result: null });
@@ -66,6 +78,29 @@ function start(t: TestContext) {
     },
   };
 }
+
+test("工作树通道只接收读请求，关联当前会话，兄弟工作树不能当成可写仓库", { timeout: 10_000 }, async t => {
+  const base = temp(t);
+  const root = init(join(base, "project"));
+  const other = join(base, "other");
+  sh(root, "worktree", "add", "--detach", other);
+  write(other, "a.txt", "updated\n");
+  const host = start(t);
+  await host.call("initialize", { api: 1, dataDir: base });
+  const context = { sessionId: "chat", cwd: root, projectRoot: root, projectId: "p" };
+  await host.call("panel.open", { streamId: "s", viewId: "git", context });
+  await host.page("start", {});
+  const [current, side] = await host.page("worktrees", { repo: "." });
+  assert.deepEqual(current!.sessions, [{ id: "chat", title: "查看改动", active: false, current: true }]);
+  assert.equal(side!.changes, 1);
+  const where = { repo: ".", tree: side!.id };
+  assert.equal((await host.page("worktreeChanges", where)).unstaged.total, 1);
+  assert.match((await host.page("worktreeDiff", { ...where, group: "unstaged", path: "a.txt" })).patch, /\+updated/);
+  for (const repo of [other, side!.id]) {
+    await assert.rejects(host.page("stage", { repo, paths: ["a.txt"] }), { code: "gone" });
+  }
+  assert.equal(sh(other, "diff", "--cached", "--name-only"), "");
+});
 
 test("自动刷新、长内容分段、提交和推送断开后仍能取回结果", { timeout: 15_000 }, async t => {
   const base = temp(t);
