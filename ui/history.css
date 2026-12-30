@@ -4,7 +4,7 @@
   display: flex; align-items: center; min-width: 0;
 }
 .log-tools { position: relative; z-index: 2; gap: 8px; flex: none; padding: 7px 10px; border-bottom: 1px solid var(--tn-border-subtle); font-size: 12px; }
-.log-search { flex: 1 1 220px; gap: 5px; padding: 0 8px; height: var(--log-search-height, 27px); color: var(--tn-text-tertiary); background: var(--tn-surface-sunken); border-radius: var(--tn-radius-md); }
+.log-search { flex: 1 1 220px; gap: 5px; padding: 0 8px; height: var(--log-search-height, 27px); color: var(--tn-text-tertiary); background: var(--tn-wall-input, var(--tn-surface-sunken)); border-radius: var(--tn-radius-md); }
 .log-search:focus-within { outline: 2px solid var(--tn-accent-focus); }
 .log-search input { width: 100%; min-width: 0; background: none; outline: none; border: 0; padding: 0; color: var(--tn-text-primary); }
 .log-search input::placeholder { color: var(--tn-text-tertiary); }

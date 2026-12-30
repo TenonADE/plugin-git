@@ -62,7 +62,7 @@ main { display: flex; flex-direction: column; height: 100%; }
 .sync .button { height: 24px; padding: 0 7px; }
 
 .popover { position: absolute; z-index: 1; top: 36px; right: 8px; left: 8px; max-width: 380px; max-height: min(420px, calc(100vh - 60px)); padding: 4px; overflow-y: auto; background: var(--tn-surface-popover); border: 1px solid var(--tn-border-default); border-radius: var(--tn-radius-lg); box-shadow: 0 8px 28px #0000002e; }
-.popover input { width: 100%; height: 28px; margin: 4px 0; padding: 0 8px; background: var(--tn-surface-sunken); border: 1px solid var(--tn-border-default); border-radius: var(--tn-radius-md); }
+.popover input { width: 100%; height: 28px; margin: 4px 0; padding: 0 8px; background: var(--tn-surface-input-popover, var(--tn-surface-sunken)); border: 0; border-radius: var(--tn-radius-md); }
 .popover ::placeholder, textarea::placeholder { color: var(--tn-text-tertiary); }
 .popover h3 { padding: 6px 8px 2px; font-size: 11px; font-weight: 500; color: var(--tn-text-tertiary); }
 .popover > .muted { padding: 6px 8px; }
@@ -132,7 +132,7 @@ main { display: flex; flex-direction: column; height: 100%; }
 [data-appearance="dark"] .token { color: var(--shiki-dark); }
 
 .commit { flex: none; padding: 8px; border-top: 1px solid var(--tn-border-default); }
-.commit textarea { display: block; width: 100%; min-height: 32px; max-height: 162px; padding: 6px 8px; resize: none; background: var(--tn-surface-raised); border: 1px solid var(--tn-border-default); border-radius: var(--tn-radius-md); }
+.commit textarea { display: block; width: 100%; min-height: 32px; max-height: 162px; padding: 6px 8px; resize: none; background: var(--tn-wall-input, var(--tn-surface-field)); border: 0; border-radius: var(--tn-radius-md); }
 .commit-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .commit > .muted { margin-top: 6px; }
 
